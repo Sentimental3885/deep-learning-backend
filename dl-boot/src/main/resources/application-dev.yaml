@@ -1,0 +1,6 @@
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://202.194.14.120:3306/java_1_18?allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DL_MYSQL_USERNAME}
+    password: ${DL_MYSQL_PASSWORD}
