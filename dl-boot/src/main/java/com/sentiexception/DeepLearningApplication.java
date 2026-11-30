@@ -1,4 +1,4 @@
-package com.sentiexception.boot;
+package com.sentiexception;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

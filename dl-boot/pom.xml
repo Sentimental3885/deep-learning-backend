@@ -33,6 +33,10 @@
         </dependency>
         <dependency>
             <groupId>com.sentiexception</groupId>
+            <artifactId>dl-file</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.sentiexception</groupId>
             <artifactId>dl-framework</artifactId>
         </dependency>
 

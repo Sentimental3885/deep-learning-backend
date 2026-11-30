@@ -2,4 +2,13 @@ spring:
   application:
     name: deep-learning-backend
 
+dl:
+  amazon:
+    bucket: ${DL_AMAZON_BUCKET:}
+    region: ${DL_AMAZON_REGION:us-east-1}
+    endpoint: ${DL_AMAZON_ENDPOINT:}
+    path-style-access: ${DL_AMAZON_PATH_STYLE_ACCESS:false}
+    access-key-id: ${DL_AMAZON_ACCESS_KEY_ID:}
+    secret-access-key: ${DL_AMAZON_SECRET_ACCESS_KEY:}
+
 

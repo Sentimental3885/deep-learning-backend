@@ -20,6 +20,7 @@
         <module name="dl-common" />
         <module name="dl-infrastructure" />
         <module name="dl-boot" />
+        <module name="dl-file" />
         <module name="dl-framework" />
       </profile>
     </annotationProcessing>
@@ -29,6 +30,7 @@
       <module name="deep-learning-backend" options="-parameters" />
       <module name="dl-boot" options="-parameters" />
       <module name="dl-common" options="-parameters" />
+      <module name="dl-file" options="-parameters" />
       <module name="dl-framework" options="-parameters" />
       <module name="dl-infrastructure" options="-parameters" />
     </option>

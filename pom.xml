@@ -19,6 +19,7 @@
     <modules>
         <module>dl-common</module>
         <module>dl-infrastructure</module>
+        <module>dl-file</module>
         <module>dl-boot</module>
         <module>dl-framework</module>
     </modules>
@@ -30,7 +31,7 @@
         <java.version>21</java.version>
         <lombok.version>1.18.48</lombok.version>
         <spring-boot-redis.version>4.1.3</spring-boot-redis.version>
-
+        <aws-sdk.version>2.59.10</aws-sdk.version>
     </properties>
 
     <dependencyManagement>
@@ -41,7 +42,11 @@
                 <artifactId>spring-boot-starter-data-redis</artifactId>
                 <version>${spring-boot-redis.version}</version>
             </dependency>
-
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>s3</artifactId>
+                <version>${aws-sdk.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.sentiexception</groupId>
                 <artifactId>dl-common</artifactId>
@@ -50,6 +55,11 @@
             <dependency>
                 <groupId>com.sentiexception</groupId>
                 <artifactId>dl-infrastructure</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.sentiexception</groupId>
+                <artifactId>dl-file</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
