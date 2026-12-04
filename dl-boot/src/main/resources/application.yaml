@@ -3,6 +3,8 @@ spring:
     name: deep-learning-backend
 
 dl:
+  auth:
+    jwt-secret: ${DL_AUTH_JWT_SECRET:}
   amazon:
     bucket: ${DL_AMAZON_BUCKET:}
     region: ${DL_AMAZON_REGION:us-east-1}

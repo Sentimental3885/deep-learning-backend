@@ -19,9 +19,11 @@
     <modules>
         <module>dl-common</module>
         <module>dl-infrastructure</module>
+        <module>dl-framework</module>
+        <module>dl-auth</module>
+        <module>dl-system</module>
         <module>dl-file</module>
         <module>dl-boot</module>
-        <module>dl-framework</module>
     </modules>
 
     <properties>
@@ -32,6 +34,8 @@
         <lombok.version>1.18.48</lombok.version>
         <spring-boot-redis.version>4.1.3</spring-boot-redis.version>
         <aws-sdk.version>2.59.10</aws-sdk.version>
+        <mybatis-plus.version>3.5.18</mybatis-plus.version>
+        <jjwt.version>0.13.0</jjwt.version>
     </properties>
 
     <dependencyManagement>
@@ -66,6 +70,21 @@
                 <groupId>com.sentiexception</groupId>
                 <artifactId>dl-framework</artifactId>
                 <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.sentiexception</groupId>
+                <artifactId>dl-auth</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.sentiexception</groupId>
+                <artifactId>dl-system</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
             </dependency>
 
         </dependencies>

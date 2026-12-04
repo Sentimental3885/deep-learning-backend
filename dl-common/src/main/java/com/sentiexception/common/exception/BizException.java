@@ -16,4 +16,9 @@ public class BizException extends RuntimeException {
         super(message);
         this.bizCode = bizCode;
     }
+
+    public BizException(BizCode bizCode, Throwable cause) {
+        super(bizCode.getMsg(), cause);
+        this.bizCode = bizCode;
+    }
 }
