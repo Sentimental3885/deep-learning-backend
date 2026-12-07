@@ -9,10 +9,10 @@
 | 模块 | 已具备的能力 | 剩余工作 |
 | --- | --- | --- |
 | `dl-auth`、`dl-system` | 学校选项、登录、刷新、登出、当前用户、改密，管理员创建、导入、重置、启停和查询账号，以及专业与班级维护 | 随后续模块扩展业务资源权限 |
-| `dl-file` | S3 预签名直传、确认、取消，资料与提交附件绑定、草稿清理及授权下载 | 随小组模块扩展共享成果访问 |
+| `dl-file` | S3 预签名直传、确认、取消，资料、共享成果与提交附件绑定，草稿清理及授权下载 | 云端环境配置与联调 |
 | `dl-ai` | DeepSeek 文本对话、快捷提问、会话历史、同一请求重试和个人会话隔离。配置支持 API Key、模型、超时及上下文窗口 | 应用会话迁移和目标环境配置，完成前端联调，确定历史保留周期 |
-| `dl-academic`、`dl-assignment` | 教务、课程、课表、资料及个人作业提交与评分，已装配到 `dl-boot` | 小组作业 |
-| `dl-learning`、`dl-interaction` | 学习乐园的作业与反馈聚合、站内评分通知 | 个人待办、日历、笔记、搜索、答疑与论坛 |
+| `dl-academic`、`dl-assignment` | 教务、课程、课表、资料、个人与小组作业、任务分工、共享成果与评分 | 待确认的迟交、重交与评分修订规则 |
+| `dl-learning`、`dl-interaction` | 首页、待办、日历、笔记、搜索、答疑、常见问题、站内通知和论坛 | 待确认的学生发帖和评论规则 |
 
 认证集成测试使用独立 MySQL 测试库和 Redis 逻辑库。教务与作业集成测试覆盖课程码、课表、资料权限、附件、重复提交、评分和通知。AI 集成测试覆盖配置传递、历史隔离、失败重试和并发提交。模块清单与部署配置见 [根 POM](../pom.xml) 和 [环境变量示例](../.env.example)。
 
@@ -32,7 +32,7 @@
 ### 阶段 0．工程基线
 
 - 开发环境使用本机 MySQL 和远程 Redis，连接配置见 [application-dev.yaml](../dl-boot/src/main/resources/application-dev.yaml)。使用 JDK 21 和 Maven 构建，并在测试环境验证 MySQL、Redis 和 S3。记录启动命令、迁移顺序及演示账号。
-- 空库执行一次 [db.sql](../db.sql)，其中已包含 001–004 的结构。已有库只按顺序应用缺失的迁移。上一版本已包含 AI 会话表的库执行 [003 教务迁移](migrations/003_academic.sql) 和 [004 个人作业迁移](migrations/004_individual_coursework.sql)。更早的库检查 [001 账号认证迁移](migrations/001_account_authentication.sql) 和 [002 AI 会话迁移](migrations/002_ai_conversations.sql)。
+- 空库执行一次 [db.sql](../db.sql)，其中已包含 001–006 的结构。阶段 2 的存量库依次执行 [005 小组作业迁移](migrations/005_group_coursework.sql) 和 [006 学习中心与互动迁移](migrations/006_learning_interaction.sql)。更早的库按顺序补齐 [001](migrations/001_account_authentication.sql)、[002](migrations/002_ai_conversations.sql)、[003](migrations/003_academic.sql) 和 [004](migrations/004_individual_coursework.sql) 中缺失的结构。
 - **验收**。空库可初始化，已有库可升级，后端可启动。执行 `mvn -pl dl-boot -am verify`，配置 `DL_AUTH_TEST_JDBC_URL` 及对应 MySQL、Redis 测试参数后确认认证集成测试实际执行。用测试桶完成一次 S3 直传和确认。
 
 在项目根目录执行 `mvn -pl dl-boot -am package`，再执行 `java -jar dl-boot/target/dl-boot-0.0.1.jar --spring.profiles.active=dev`。按 [环境变量示例](../.env.example) 为启动进程注入本机 MySQL、远程 Redis、JWT 和对象存储配置。将 S3 测试桶的跨域规则设为允许前端来源发起 PUT 和 GET。
@@ -73,6 +73,8 @@
 - 确认目标环境已具备 AI 会话表，通过 `DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL` 配置模型，默认使用 `deepseek-flash`。按接口文档联调快捷提问、新对话、发送、多轮上下文、历史分页与失败重试。使用实际模型走通一次已登录学生的前后端问答链路。
 - 准备可重复演示的数据和验收脚本，覆盖管理员、教师和学生账户。演示环境至少准备两所学校、一门跨学期开设的课程、两个小组，以及个人和小组作业各一项。
 - **验收**。从空库初始化后重放各阶段流程。用第二个学校、另一个小组和另一个学生验证数据隔离。AI 失败后保留原问题和请求 ID，恢复历史和重试均可验证，另一名学生无法读取该会话。
+
+可用 `mvn -pl dl-boot -am verify` 重放验收。集成用例在独立测试库创建两所学校、跨学期开课、两组学生以及个人与小组作业。设置 `DL_TEST_LIVE_DEEPSEEK=true` 和 `DEEPSEEK_API_KEY` 时，额外执行已登录学生的实际模型问答与历史隔离用例。
 
 ## 每个阶段的交付要求
 

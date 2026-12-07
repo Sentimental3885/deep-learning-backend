@@ -13,6 +13,10 @@
     <dependencies>
         <dependency>
             <groupId>com.sentiexception</groupId>
+            <artifactId>dl-academic</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.sentiexception</groupId>
             <artifactId>dl-framework</artifactId>
         </dependency>
         <dependency>

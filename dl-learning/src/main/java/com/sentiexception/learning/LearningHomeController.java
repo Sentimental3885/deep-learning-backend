@@ -23,22 +23,20 @@ import java.util.stream.IntStream;
 @RestController
 @RequestMapping("/api/learning")
 class LearningHomeController {
-    private static final ZoneId SCHOOL_ZONE = ZoneId.of("Asia/Shanghai");
+    static final ZoneId SCHOOL_ZONE = ZoneId.of("Asia/Shanghai");
     private final StudentCoursework coursework;
+    private final StudentTodos todos;
 
-    LearningHomeController(StudentCoursework coursework) {
+    LearningHomeController(StudentCoursework coursework, StudentTodos todos) {
         this.coursework = coursework;
+        this.todos = todos;
     }
 
     @RequireRole(Role.STUDENT)
     @GetMapping("/home")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     Result<Home> home(@RequestParam(required = false) LocalDate weekStart) {
-        LocalDate monday = weekStart == null
-                ? LocalDate.now(SCHOOL_ZONE).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) : weekStart;
-        if (monday.getDayOfWeek() != DayOfWeek.MONDAY) {
-            throw new BizException(BizCode.INVALID_REQUEST, "weekStart 必须为周一");
-        }
+        LocalDate monday = monday(weekStart);
         var actor = CurrentUser.require();
         var now = Instant.now();
         var nearUntil = now.atZone(SCHOOL_ZONE).plusDays(7).toInstant();
@@ -49,12 +47,22 @@ class LearningHomeController {
         var days = IntStream.range(0, 7).mapToObj(monday::plusDays)
                 .map(day -> new Day(day, byDate.getOrDefault(day, 0L))).toList();
         return Result.success(new Home(monday, days, new Counts(counts.pendingSubmission(), counts.nearDeadline(),
-                counts.graded(), 0), coursework.deadlines(actor, now, nearUntil, true), List.of(),
+                counts.graded(), todos.incomplete(actor.userId())), coursework.deadlines(actor, now, nearUntil, true),
+                todos.items(actor.userId(), 0, 10),
                 coursework.recentFeedback(actor)));
+    }
+
+    static LocalDate monday(LocalDate date) {
+        LocalDate start = date == null
+                ? LocalDate.now(SCHOOL_ZONE).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) : date;
+        if (start.getDayOfWeek() != DayOfWeek.MONDAY) {
+            throw new BizException(BizCode.INVALID_REQUEST, "weekStart 必须为周一");
+        }
+        return start;
     }
 
     record Counts(long pendingSubmission, long nearDeadline, long graded, long incompleteTodo) {}
     record Day(LocalDate date, long deadlineCount) {}
     record Home(LocalDate weekStart, List<Day> days, Counts counts, List<StudentCoursework.AssignmentItem> upcomingAssignments,
-                List<Object> todos, List<StudentCoursework.FeedbackItem> recentFeedback) {}
+                List<StudentTodos.Todo> todos, List<StudentCoursework.FeedbackItem> recentFeedback) {}
 }

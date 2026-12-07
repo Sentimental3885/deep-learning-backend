@@ -1,6 +1,6 @@
 # Deep Learning 后端接口文档
 
-适用范围为学生端产品需求，以及支撑学生完成流程的教师、管理员操作。第 2–5 节、第 7 节的学习乐园首页、第 8 节的站内通知、第 9 节的 AI 接口已实现。其余接口为后续阶段的联调设计。产品需求见 [Web 课设需求文档](web课设需求文档.docx)。
+适用范围为学生端产品需求，以及支撑学生完成流程的教师、管理员操作。第 2–9 节为当前后端接口。产品需求见 [Web 课设需求文档](web课设需求文档.docx)。
 
 ## 1. 通用约定
 
@@ -37,7 +37,7 @@
 | 现有 | `POST /api/files/uploads/{sessionId}/complete` | — | 上传记录 ID |
 | 现有 | `DELETE /api/files/uploads/{sessionId}` | — | `null` |
 | 现有 | `DELETE /api/files/uploads/drafts/{uploadId}` | — | `null`，只允许本人移除未被引用的上传记录 |
-| 现有 | `GET /api/files/{uploadId}/download?contextType=...&contextId=...` | 当前支持 `MATERIAL` 和 `SUBMISSION`，`GROUP_ARTIFACT` 随小组模块交付。 `contextId` 为对应业务记录 ID | `{filename,mimeType,fileSize,downloadUrl,expiresAt}` |
+| 现有 | `GET /api/files/{uploadId}/download?contextType=...&contextId=...` | `contextType` 支持 `MATERIAL`、`SUBMISSION` 和 `GROUP_ARTIFACT`。`contextId` 为资料、正式提交或共享成果的记录 ID | `{filename,mimeType,fileSize,downloadUrl,expiresAt}` |
 
 1. `needUpload=false` 时直接使用返回的 `uploadId`。否则按 `uploadHeaders` 的每个值向 `uploadUrl` 执行 `PUT`，请求体为文件字节。服务端返回的签名头包括内容类型、校验算法和 SHA-256 校验和。应用登录令牌仅用于应用域名。直传成功后调用确认接口。
 2. 服务端确认对象大小、内容类型和校验和。对象不匹配返回 `42201`，已在确认返回 `40901`，已成功的确认可重试获得相同 `uploadId`。取消接口用于未完成的上传会话。
@@ -72,9 +72,9 @@
 
 同一学生重复使用有效课程码只返回原选课记录。无效、禁用、过期或其他学校的课程码应返回可处理的原因。课表按学期和指定周过滤，`weekPattern` 为 `ALL`、`ODD` 或 `EVEN`，同周无排课返回空项。“本周”由前端传入当地周一，返回课程时保留所选学期。资料类型为 `SYLLABUS`、`SLIDES`、`QUESTION_BANK`。学生仅看已发布的资料，课程大纲支持简介与附件，PPT 按教学周组织，题库中的题集返回题量与知识点范围。
 
-## 5. 个人作业、批改与反馈（个人链路已实现）
+## 5. 作业发布、批改与反馈
 
-当前仅支持创建和提交个人作业。按 `GROUP` 查询时返回空列表。小组作业将在阶段 3 复用发布、批改和反馈接口。作业发布后和评分发布后均锁定编辑，后续修订方式待产品确认。
+个人作业和小组作业共用发布、批改和反馈接口。创建后锁定作业类型，发布后锁定作业和评分的对应编辑操作。小组正式提交通过第 6 节总提交接口完成。
 
 | 方法与路径 | 调用者 | 请求 | 响应 |
 | --- | --- | --- | --- |
@@ -91,7 +91,7 @@
 
 作业类型为 `INDIVIDUAL` 或 `GROUP`。个人列表分别显示 `NOT_SUBMITTED`、`SUBMITTED` 和 `GRADED`。提交包含 `id,assignmentId,submitterUserId,groupId,description,attachments,submittedAt`。说明与附件至少提供一项，最多 3 个附件，支持 PDF、Office、ZIP 和图片，单文件默认上限按原型暂定为 20 MB。服务端只接受未截止且已发布的作业。重试用同一 UUID `clientRequestId`，内容一致时复用原结果，内容冲突时返回 `409`。每个作业的个人或小组仅有一份正式提交，未发布评分仅教师可见。评分发布后，首页、作业详情和通知读取同一份反馈。
 
-## 6. 小组分工、共享空间与总提交（设计）
+## 6. 小组分工、共享空间与总提交
 
 | 方法与路径 | 调用者 | 请求 | 响应 |
 | --- | --- | --- | --- |
@@ -105,9 +105,9 @@
 | `GET, POST /api/academic/offerings/{offeringId}/assignments/{assignmentId}/groups/{groupId}/artifacts` | 同组成员 | GET 分页，POST `{taskId,uploadId}`，任务须由本人负责 | 共享成果页或成果，含 `id,taskId,uploaderUserId,attachment,createdAt` |
 | `GET, POST /api/academic/offerings/{offeringId}/assignments/{assignmentId}/groups/{groupId}/submission` | GET 同组成员，POST 现任组长 | POST `{clientRequestId,description,uploadIds,artifactIds}`，可从本组共享成果选择最终附件 | 同一份小组正式提交，未提交时 GET 返回 `null` |
 
-第一个入组成员在同一事务中成为组长。同一学生每项作业只能加入一个小组。移交后原组长仍能查看提交，组长权限立即更新。共享成果和分工进度独立于正式提交。快捷总提交和正式提交页调用同一接口，对 `uploadIds` 和选中的 `artifactIds` 合计应用第 5 节附件规则。全组共享正式提交和已发布的评分。跨组查看成果、任务或文件返回 `404`。
+第一个入组成员在同一事务中成为组长。同一学生每项作业只能加入一个小组，正式提交后锁定成员名单。移交后原组长仍能查看提交，组长权限立即更新。任务改派后状态恢复为 `PENDING`。共享成果和分工进度独立于正式提交。快捷总提交和正式提交页调用同一接口，对 `uploadIds` 和选中的 `artifactIds` 合计应用第 5 节附件规则。全组共享正式提交和已发布的评分。跨组查看成果、任务或文件返回 `404`。
 
-## 7. 学习乐园与学习中心（首页已实现）
+## 7. 学习乐园与学习中心
 
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
@@ -122,11 +122,11 @@
 | `GET, POST /api/learning/notebooks/{notebookId}/notes` | GET 分页，POST `{title,content}` | 笔记目录页或笔记详情 |
 | `GET, PUT /api/learning/notebooks/{notebookId}/notes/{noteId}` | PUT `{title,content,starred,version}` | `{id,title,content,starred,version,updatedAt}`，版本冲突返回 `409` |
 
-以上接口使用学生身份。首页的 `days` 提供每日截止数，`counts` 含 `pendingSubmission,nearDeadline,graded,incompleteTodo`。临近截止按时间升序，默认取未来 7 天内未提交的作业。每条作业给出 `offeringId,assignmentId,type,groupId,submissionStatus` 中适用的字段，前端据此进入个人提交或小组分工。最近反馈以发布时间排序，可跳转至本人或本组的正式提交和反馈。个人待办随阶段 4 接入，当前 `todos` 为空且 `incompleteTodo` 为 0。接入后首页和学习中心更新同一条个人待办。
+以上接口使用学生身份。首页的 `days` 提供每日截止数，`counts` 含 `pendingSubmission,nearDeadline,graded,incompleteTodo`。临近截止按时间升序，默认取未来 7 天内未提交的作业。每条作业给出 `offeringId,assignmentId,type,groupId,submissionStatus` 中适用的字段，前端据此进入个人提交或小组分工。最近反馈以发布时间排序，可跳转至本人或本组的正式提交和反馈。首页和学习中心读取同一份个人待办，首页最多展示 10 条。
 
-计划日历的容量按工作日和周末配置，只合计本人计划用时，课程截止独立展示。每个学生在每个开课实例下只有一个笔记本，重复创建返回现有笔记本。笔记正文保存源内容，编辑、源码、阅读、双栏以及目录和大纲切换由前端处理，切换笔记或返回前提交更新。提交失败时前端保留表单和正文，供用户重试。
+计划日历的容量按工作日和周末配置，默认分别为 120 和 180 分钟，允许配置 0–1440 分钟。容量只合计本人计划用时，课程截止独立展示。每个学生在每个开课实例下只有一个笔记本，重复创建返回现有笔记本。笔记正文保存源内容，编辑、源码、阅读、双栏以及目录和大纲切换由前端处理，切换笔记或返回前提交更新。提交失败时前端保留表单和正文，供用户重试。
 
-## 8. 课程答疑、论坛和通知（评分通知已实现）
+## 8. 课程答疑、论坛和通知
 
 | 方法与路径 | 调用者 | 请求 | 响应 |
 | --- | --- | --- | --- |

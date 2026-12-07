@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -163,6 +164,167 @@ class TeachingWorkflowIntegrationTests {
         run(put("/api/notifications/" + notificationId + "/read"), "classmate").andExpect(status().isNotFound());
         run(put("/api/notifications/" + notificationId + "/read"), "learner").andExpect(status().isOk());
         run(get("/api/notifications/unread-count"), "learner").andExpect(jsonPath("$.data.unreadCount").value(0));
+        long peer = provisionActor("peer", school, 3, clazz);
+        long other = provisionActor("other", school, 3, clazz);
+        long successor = provisionActor("successor", school, 3, clazz);
+        body(post(ACADEMIC + "/enrollments"), "peer", join).andExpect(status().isOk());
+        body(post(ACADEMIC + "/enrollments"), "other", join).andExpect(status().isOk());
+        body(post(ACADEMIC + "/enrollments"), "successor", join).andExpect(status().isOk());
+        verifyGroups(scope, learner, peer, other, successor);
+        verifyLearningAndDiscussion(scope, offering, start);
+    }
+
+    private void verifyGroups(String scope, long learner, long peer, long other, long successor) throws Exception {
+        long assignment = id(body(post(scope + "/assignments"), "teacher", Map.of("type", "GROUP",
+                "title", "小组实验", "dueAt", Instant.now().plusSeconds(3600).toString(), "maxScore", 100)));
+        String task = scope + "/assignments/" + assignment;
+        run(post(task + "/publish"), "teacher").andExpect(status().isOk());
+        long first = id(body(post(task + "/groups"), "teacher", Map.of("name", "一组")));
+        long second = id(body(post(task + "/groups"), "teacher", Map.of("name", "二组")));
+        String group = task + "/groups/" + first;
+        String otherGroup = task + "/groups/" + second;
+        run(put(group + "/members/" + learner), "teacher").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.leaderUserId").value(learner));
+        run(put(group + "/members/" + peer), "teacher").andExpect(status().isOk());
+        run(put(otherGroup + "/members/" + other), "teacher").andExpect(status().isOk());
+        run(put(otherGroup + "/members/" + successor), "teacher").andExpect(status().isOk());
+        run(put(otherGroup + "/members/" + learner), "teacher").andExpect(status().isConflict());
+        long work = id(body(post(group + "/tasks"), "learner", Map.of("title", "汇总", "assigneeUserId", learner)));
+        long file = draft(learner);
+        long artifact = id(body(post(group + "/artifacts"), "learner", Map.of("taskId", work, "uploadId", file)));
+        body(patch(group + "/tasks/" + work + "/status"), "learner", Map.of("status", "COMPLETED"))
+                .andExpect(status().isOk());
+        run(get(task + "/my-group"), "learner").andExpect(jsonPath("$.data.completedTasks").value(1))
+                .andExpect(jsonPath("$.data.submissionStatus").value("NOT_SUBMITTED"));
+        run(get(group + "/tasks"), "other").andExpect(status().isNotFound());
+        String download = "/api/files/" + file + "/download?contextType=GROUP_ARTIFACT&contextId=" + artifact;
+        run(get(download), "peer").andExpect(status().isOk());
+        run(get(download), "other").andExpect(status().isNotFound());
+        body(put(group + "/leader"), "learner", Map.of("newLeaderUserId", peer)).andExpect(status().isOk());
+        var input = Map.of("clientRequestId", UUID.randomUUID().toString(), "artifactIds", new long[]{artifact});
+        body(post(group + "/submission"), "learner", input).andExpect(status().isForbidden());
+        long submissionId;
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            java.util.concurrent.Callable<Long> submit = () -> {
+                start.await();
+                return id(body(post(group + "/submission"), "peer", input));
+            };
+            var one = executor.submit(submit);
+            var two = executor.submit(submit);
+            start.countDown();
+            submissionId = one.get(10, TimeUnit.SECONDS);
+            assertEquals(submissionId, two.get(10, TimeUnit.SECONDS));
+        }
+        run(get(group + "/submission"), "learner").andExpect(jsonPath("$.data.id").value(submissionId))
+                .andExpect(jsonPath("$.data.attachments[0].uploadId").value(file));
+        run(get(group + "/submission"), "other").andExpect(status().isNotFound());
+        run(get(task), "learner").andExpect(jsonPath("$.data.submissionStatus").value("SUBMITTED"));
+        String grade = task + "/submissions/" + submissionId + "/grade";
+        body(put(grade), "teacher", Map.of("score", 88, "comment", "团队反馈")).andExpect(status().isOk());
+        run(get(task + "/my-feedback"), "learner").andExpect(jsonPath("$.data").isEmpty());
+        run(post(grade + "/publish"), "teacher").andExpect(status().isOk());
+        run(post(grade + "/publish"), "teacher").andExpect(status().isOk());
+        run(get(task + "/my-feedback"), "learner").andExpect(jsonPath("$.data.score").value(88));
+        run(get(task + "/my-feedback"), "peer").andExpect(jsonPath("$.data.submissionId").value(submissionId));
+        run(get("/api/notifications/unread-count"), "peer").andExpect(jsonPath("$.data.unreadCount").value(1));
+        run(get(task + "/my-feedback"), "other").andExpect(jsonPath("$.data").isEmpty());
+
+        var secondInput = Map.of("clientRequestId", UUID.randomUUID().toString(), "description", "第二组总提交");
+        int originalStatus;
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            var formerLeader = executor.submit(() -> {
+                start.await();
+                return body(post(otherGroup + "/submission"), "other", secondInput).andReturn().getResponse().getStatus();
+            });
+            var transfer = executor.submit(() -> {
+                start.await();
+                return body(put(otherGroup + "/leader"), "other", Map.of("newLeaderUserId", successor))
+                        .andExpect(status().isOk()).andReturn().getResponse().getStatus();
+            });
+            start.countDown();
+            originalStatus = formerLeader.get(10, TimeUnit.SECONDS);
+            assertEquals(200, transfer.get(10, TimeUnit.SECONDS));
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(originalStatus == 200 || originalStatus == 403);
+        long secondId = id(body(post(otherGroup + "/submission"), "successor", secondInput));
+        run(get(otherGroup + "/submission"), "other").andExpect(jsonPath("$.data.id").value(secondId))
+                .andExpect(jsonPath("$.data.submitterUserId").value(originalStatus == 200 ? other : successor));
+        body(post(otherGroup + "/submission"), "other", secondInput).andExpect(status().isForbidden());
+    }
+
+    private void verifyLearningAndDiscussion(String scope, long offering, LocalDate monday) throws Exception {
+        String learning = "/api/learning";
+        long todo = id(body(post(learning + "/todos"), "learner", Map.of("content", "复习")));
+        run(get(learning + "/home"), "learner").andExpect(jsonPath("$.data.counts.incompleteTodo").value(1));
+        body(patch(learning + "/todos/" + todo), "learner", Map.of("completed", true))
+                .andExpect(jsonPath("$.data.incompleteCount").value(0));
+        run(get(learning + "/home"), "learner").andExpect(jsonPath("$.data.todos[0].completed").value(true));
+        body(patch(learning + "/todos/" + todo), "peer", Map.of("completed", false)).andExpect(status().isNotFound());
+        body(put(learning + "/day-capacity"), "learner", Map.of("weekdayMinutes", 80, "weekendMinutes", 30))
+                .andExpect(status().isOk());
+        body(post(learning + "/plans"), "learner", Map.of("title", "阅读", "date", monday, "estimatedMinutes", 90))
+                .andExpect(status().isOk());
+        run(get(learning + "/calendar").param("weekStart", monday.toString()), "learner")
+                .andExpect(jsonPath("$.data[0].overCapacity").value(true))
+                .andExpect(jsonPath("$.data[0].plannedMinutes").value(90));
+        run(get(learning + "/calendar").param("weekStart", monday.plusWeeks(1).toString()), "learner")
+                .andExpect(jsonPath("$.data[0].plannedMinutes").value(0));
+        var notebook = Map.of("offeringId", offering);
+        long book = id(body(post(learning + "/notebooks"), "learner", notebook));
+        assertEquals(book, id(body(post(learning + "/notebooks"), "learner", notebook)));
+        String notes = learning + "/notebooks/" + book + "/notes";
+        long note = id(body(post(notes), "learner", Map.of("title", "样例", "content", "初稿")));
+        var revision = Map.of("title", "样例", "content", "# 第二版", "version", 1, "starred", true);
+        body(put(notes + "/" + note), "learner", revision).andExpect(jsonPath("$.data.version").value(2));
+        body(put(notes + "/" + note), "learner", revision).andExpect(status().isConflict());
+        run(get(notes + "/" + note), "learner").andExpect(jsonPath("$.data.content").value("# 第二版"));
+        run(get(notes), "peer").andExpect(status().isNotFound());
+        run(get("/api/search").param("q", "小组"), "learner").andExpect(jsonPath("$.data.items[0].type").value("ASSIGNMENT"));
+        run(get("/api/search").param("q", "小组"), "outsider").andExpect(jsonPath("$.data.total").value(0));
+
+        long question = id(body(post(scope + "/questions"), "learner", Map.of("title", "如何提交", "description", "求说明")));
+        String detail = scope + "/questions/" + question;
+        run(get(detail), "outsider").andExpect(status().isNotFound());
+        body(put(detail + "/reply"), "teacher", Map.of("content", "请先上传附件")).andExpect(jsonPath("$.data.status").value("ANSWERED"));
+        body(put(detail + "/reply"), "teacher", Map.of("content", "请先上传附件")).andExpect(status().isOk());
+        run(get("/api/notifications"), "learner").andExpect(jsonPath("$.data.items[0].target.questionId").value(question));
+        body(post(scope + "/faqs"), "teacher", Map.of("title", "提交步骤", "answer", "确认后可查看", "sortOrder", 1))
+                .andExpect(status().isOk());
+        run(get(scope + "/faqs"), "learner").andExpect(jsonPath("$.data[0].title").value("提交步骤"));
+        long category = id(body(post("/api/forum/categories"), "admin", Map.of("name", "交流")));
+        long postId = id(body(post("/api/forum/posts"), "admin", Map.of("categoryId", category,
+                "title", "课程交流", "content", "欢迎讨论")));
+        run(get("/api/forum/posts").param("categoryId", "" + category), "learner").andExpect(jsonPath("$.data.total").value(1));
+        run(get("/api/forum/posts/" + postId), "learner").andExpect(jsonPath("$.data.content").value("欢迎讨论"));
+        run(get("/api/forum/posts/" + postId), "outsider").andExpect(status().isNotFound());
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DEEPSEEK_API_KEY", matches = ".+")
+    @EnabledIfEnvironmentVariable(named = "DL_TEST_LIVE_DEEPSEEK", matches = "true")
+    void signedInStudentUsesLiveDeepSeekAndRecoversHistory() throws Exception {
+        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        long school = school();
+        seedActor("learner", school, 3);
+        seedActor("other", school, 3);
+        run(get("/api/ai/quick-prompts"), "learner").andExpect(status().isOk());
+        long conversation = id(run(post("/api/ai/conversations"), "learner"));
+        String messages = "/api/ai/conversations/" + conversation + "/messages";
+        var request = Map.of("clientRequestId", UUID.randomUUID().toString(), "content", "请用一句话说明 HTTP 是什么。");
+        var first = data(body(post(messages), "learner", request).andExpect(status().isOk()));
+        assertFalse(first.path("answer").asString().isBlank());
+        assertEquals(first.path("id").asLong(), id(body(post(messages), "learner", request)));
+        var followUp = Map.of("clientRequestId", UUID.randomUUID().toString(), "content", "请用一句话给出一个例子。");
+        long followUpId = id(body(post(messages), "learner", followUp)
+                .andExpect(jsonPath("$.data.status").value("COMPLETED")));
+        run(get(messages).param("limit", "1"), "learner")
+                .andExpect(jsonPath("$.data.items[0].question").value("请用一句话给出一个例子。"))
+                .andExpect(jsonPath("$.data.nextBeforeId").value(followUpId));
+        run(get(messages).param("beforeId", "" + followUpId), "learner")
+                .andExpect(jsonPath("$.data.items[0].id").value(first.path("id").asLong()));
+        run(get(messages), "other").andExpect(status().isNotFound());
     }
 
     private long school() {

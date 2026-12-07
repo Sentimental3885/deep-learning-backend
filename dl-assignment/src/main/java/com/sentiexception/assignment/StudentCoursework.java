@@ -16,7 +16,9 @@ public class StudentCoursework implements OfferingAssignmentCounts {
              JOIN academic_offering o ON o.id = a.offering_id
              JOIN academic_term t ON t.id = o.term_id AND t.school_id = :school
              JOIN academic_course c ON c.id = o.course_id
-             LEFT JOIN coursework_submission s ON s.assignment_id = a.id AND s.user_id = e.user_id
+             LEFT JOIN coursework_group_member m ON m.assignment_id = a.id AND m.user_id = e.user_id
+             LEFT JOIN coursework_submission s ON s.assignment_id = a.id
+                 AND ((a.type = 'INDIVIDUAL' AND s.user_id = e.user_id) OR s.group_id = m.group_id)
              LEFT JOIN coursework_grade g ON g.submission_id = s.id AND g.published_at_ms IS NOT NULL
              WHERE a.published_at_ms IS NOT NULL
             """;
@@ -43,7 +45,7 @@ public class StudentCoursework implements OfferingAssignmentCounts {
 
     public List<AssignmentItem> deadlines(LoginPrincipal actor, Instant start, Instant end, boolean unsubmittedOnly) {
         return actorQuery("""
-                SELECT a.offering_id, a.id AS assignment_id, a.title, c.name AS course_name, a.due_at_ms,
+                SELECT a.offering_id, a.id AS assignment_id, a.title, c.name AS course_name, a.due_at_ms, a.type, m.group_id,
                        s.id AS submission_id, g.submission_id AS graded_submission_id
                 """ + AVAILABLE + """
                  AND a.due_at_ms >= :start AND a.due_at_ms < :end AND (NOT :pending OR s.id IS NULL)
@@ -51,7 +53,8 @@ public class StudentCoursework implements OfferingAssignmentCounts {
                 """, actor).param("start", start.toEpochMilli()).param("end", end.toEpochMilli())
                 .param("pending", unsubmittedOnly).query((row, index) -> new AssignmentItem(
                         row.getLong("offering_id"), row.getLong("assignment_id"), row.getString("title"),
-                        row.getString("course_name"), Instant.ofEpochMilli(row.getLong("due_at_ms")), "INDIVIDUAL",
+                        row.getString("course_name"), Instant.ofEpochMilli(row.getLong("due_at_ms")), row.getString("type"),
+                        row.getObject("group_id", Long.class),
                         row.getObject("graded_submission_id") != null ? "GRADED"
                                 : row.getObject("submission_id") != null ? "SUBMITTED" : "NOT_SUBMITTED")).list();
     }
@@ -74,7 +77,7 @@ public class StudentCoursework implements OfferingAssignmentCounts {
 
     public record Counts(long pendingSubmission, long nearDeadline, long graded) {}
     public record AssignmentItem(long offeringId, long assignmentId, String title, String courseName,
-                                 Instant dueAt, String type, String submissionStatus) {}
+                                 Instant dueAt, String type, Long groupId, String submissionStatus) {}
     public record FeedbackItem(long offeringId, long assignmentId, long submissionId, String title, String courseName,
                                java.math.BigDecimal score, java.math.BigDecimal maxScore, String comment, Instant publishedAt) {}
 }

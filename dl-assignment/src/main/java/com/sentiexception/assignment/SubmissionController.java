@@ -30,7 +30,7 @@ import java.util.UUID;
 @RequestMapping("/api/academic/offerings/{offeringId}/assignments/{assignmentId}")
 class SubmissionController implements FileDownloadAccess {
     private static final String SUBMISSION_COLUMNS = """
-            id, assignment_id AS assignmentId, user_id AS userId, client_request_id AS requestId,
+            s.id, s.assignment_id AS assignmentId, s.user_id AS userId, s.group_id AS groupId, s.client_request_id AS requestId,
             description, submitted_at_ms AS submittedMs
             """;
     private static final Set<String> ATTACHMENT_TYPES = Set.of(
@@ -71,19 +71,29 @@ class SubmissionController implements FileDownloadAccess {
         var actor = CurrentUser.require();
         access.requireMember(actor, offeringId);
         var assignment = AssignmentController.require(db, offeringId, assignmentId, true, true);
-        String description = input.description() == null ? "" : input.description().strip();
+        if (assignment.type() != AssignmentController.Kind.INDIVIDUAL) {
+            throw new BizException(BizCode.INVALID_REQUEST, "小组作业须由组长发起总提交");
+        }
         List<Long> uploads = input.uploadIds() == null ? List.of() : input.uploadIds();
-        if (input.clientRequestId() == null || uploads.size() > 3 || AssignmentController.tooLong(description)
+        return Result.success(save(actor.userId(), assignment, null, input.clientRequestId(),
+                input.description(), uploads, Set.of()));
+    }
+
+    Submission save(long userId, AssignmentController.Assignment assignment, Long groupId, UUID clientRequestId,
+                    String content, List<Long> uploads, Set<Long> sharedUploads) {
+        String description = content == null ? "" : content.strip();
+        if (clientRequestId == null || uploads.size() > 3 || AssignmentController.tooLong(description)
                 || (description.isEmpty() && uploads.isEmpty())) {
             throw new BizException(BizCode.INVALID_REQUEST, "请提供提交说明或附件，附件最多三个");
         }
-        String requestId = input.clientRequestId().toString();
-        var existing = findMine(assignmentId, actor.userId());
+        String requestId = clientRequestId.toString();
+        long assignmentId = assignment.id();
+        var existing = groupId == null ? findMine(assignmentId, userId) : findGroup(assignmentId, groupId);
         if (existing.isPresent()) {
             var row = existing.get();
             if (row.requestId().equals(requestId) && row.description().equals(description)
                     && attachmentIds(row.id()).equals(uploads)) {
-                return Result.success(view(row, false));
+                return view(row, false);
             }
             throw new BizException(BizCode.BUSINESS_CONFLICT, "该作业已有正式提交");
         }
@@ -91,12 +101,13 @@ class SubmissionController implements FileDownloadAccess {
         if (now >= assignment.dueAtMs()) {
             throw new BizException(BizCode.SUBMISSION_CLOSED);
         }
-        files.bind(actor.userId(), uploads, Set.of(), this::validateAttachment);
+        files.bind(userId, uploads, sharedUploads, this::validateAttachment);
+        sharedUploads.forEach(id -> validateAttachment(files.attachment(id)));
         var key = new GeneratedKeyHolder();
         db.sql("""
-                INSERT INTO coursework_submission (assignment_id, user_id, client_request_id, description, submitted_at_ms)
-                VALUES (:assignment, :user, :request, :description, :now)
-                """).param("assignment", assignmentId).param("user", actor.userId())
+                INSERT INTO coursework_submission (assignment_id, user_id, group_id, client_request_id, description, submitted_at_ms)
+                VALUES (:assignment, :user, :group, :request, :description, :now)
+                """).param("assignment", assignmentId).param("user", userId).param("group", groupId)
                 .param("request", requestId).param("description", description).param("now", now).update(key, "id");
         long id = Objects.requireNonNull(key.getKey()).longValue();
         for (int position = 0; position < uploads.size(); position++) {
@@ -105,7 +116,7 @@ class SubmissionController implements FileDownloadAccess {
                     VALUES (:id, :upload, :position)
                     """).param("id", id).param("upload", uploads.get(position)).param("position", position).update();
         }
-        return Result.success(view(new SubmissionRow(id, assignmentId, actor.userId(), requestId, description, now), false));
+        return view(new SubmissionRow(id, assignmentId, userId, groupId, requestId, description, now), false);
     }
 
     @RequireRole(Role.TEACHER)
@@ -116,7 +127,7 @@ class SubmissionController implements FileDownloadAccess {
         access.requireTeacher(CurrentUser.require(), offeringId);
         AssignmentController.require(db, offeringId, assignmentId, false, false);
         long offset = Page.offset(page, size);
-        String filter = " FROM coursework_submission WHERE assignment_id = :assignment";
+        String filter = " FROM coursework_submission s WHERE assignment_id = :assignment";
         long count = db.sql("SELECT COUNT(*)" + filter).param("assignment", assignmentId).query(Long.class).single();
         var items = db.sql("SELECT " + SUBMISSION_COLUMNS + filter + " ORDER BY id DESC LIMIT :size OFFSET :offset")
                 .param("assignment", assignmentId).param("size", size).param("offset", offset)
@@ -172,7 +183,12 @@ class SubmissionController implements FileDownloadAccess {
         if (grade.publishedAtMs() == null) {
             db.sql("UPDATE coursework_grade SET published_at_ms = :now WHERE submission_id = :id")
                     .param("now", now).param("id", submissionId).update();
-            notifications.gradePublished(submission.userId(), offeringId, assignmentId, submissionId, assignment.title(), now);
+            List<Long> recipients = submission.groupId() == null ? List.of(submission.userId())
+                    : db.sql("SELECT user_id FROM coursework_group_member WHERE group_id = :group ORDER BY user_id")
+                            .param("group", submission.groupId()).query(Long.class).list();
+            for (long recipient : recipients) {
+                notifications.gradePublished(recipient, offeringId, assignmentId, submissionId, assignment.title(), now);
+            }
         }
         return Result.success(new Feedback(submissionId, grade.score(), assignment.maxScore(), grade.comment(),
                 Instant.ofEpochMilli(now)));
@@ -203,7 +219,7 @@ class SubmissionController implements FileDownloadAccess {
     @Override
     public void requireAccess(LoginPrincipal actor, long contextId, long uploadId) {
         var target = db.sql("""
-                SELECT a.offering_id AS offeringId, s.user_id AS userId FROM coursework_submission s
+                SELECT a.offering_id AS offeringId, s.user_id AS userId, s.group_id AS groupId FROM coursework_submission s
                 JOIN coursework_assignment a ON a.id = s.assignment_id
                 JOIN coursework_submission_file f ON f.submission_id = s.id
                 WHERE s.id = :id AND f.upload_id = :upload
@@ -211,7 +227,9 @@ class SubmissionController implements FileDownloadAccess {
                 .orElseThrow(() -> new BizException(BizCode.FILE_NOT_FOUND));
         if (actor.role() == Role.TEACHER) {
             access.requireTeacher(actor, target.offeringId());
-        } else if (actor.role() == Role.STUDENT && actor.userId() == target.userId()) {
+        } else if (actor.role() == Role.STUDENT && (target.groupId() == null ? actor.userId() == target.userId()
+                : db.sql("SELECT 1 FROM coursework_group_member WHERE group_id = :group AND user_id = :user")
+                        .param("group", target.groupId()).param("user", actor.userId()).query(Integer.class).optional().isPresent())) {
             access.requireMember(actor, target.offeringId());
         } else {
             throw new BizException(BizCode.FILE_NOT_FOUND);
@@ -220,13 +238,21 @@ class SubmissionController implements FileDownloadAccess {
 
     private java.util.Optional<SubmissionRow> findMine(long assignmentId, long userId) {
         return db.sql("SELECT " + SUBMISSION_COLUMNS + """
-                FROM coursework_submission WHERE assignment_id = :assignment AND user_id = :user
+                FROM coursework_submission s WHERE s.assignment_id = :assignment
+                AND ((s.group_id IS NULL AND s.user_id = :user) OR EXISTS
+                    (SELECT 1 FROM coursework_group_member m WHERE m.group_id = s.group_id AND m.user_id = :user))
                 """).param("assignment", assignmentId).param("user", userId).query(SubmissionRow.class).optional();
+    }
+
+    java.util.Optional<SubmissionRow> findGroup(long assignmentId, long groupId) {
+        return db.sql("SELECT " + SUBMISSION_COLUMNS + """
+                FROM coursework_submission s WHERE s.assignment_id = :assignment AND s.group_id = :group
+                """).param("assignment", assignmentId).param("group", groupId).query(SubmissionRow.class).optional();
     }
 
     private SubmissionRow requireSubmission(long assignmentId, long submissionId) {
         return db.sql("SELECT " + SUBMISSION_COLUMNS + """
-                FROM coursework_submission WHERE assignment_id = :assignment AND id = :id
+                FROM coursework_submission s WHERE assignment_id = :assignment AND id = :id
                 """).param("assignment", assignmentId).param("id", submissionId).query(SubmissionRow.class).optional()
                 .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
     }
@@ -241,11 +267,11 @@ class SubmissionController implements FileDownloadAccess {
                 .param("id", id).query(Grade.class).optional().orElse(null);
     }
 
-    private Submission view(SubmissionRow row, boolean forTeacher) {
+    Submission view(SubmissionRow row, boolean forTeacher) {
         Grade grade = forTeacher ? grade(row.id()) : null;
         String gradeStatus = grade == null ? "UNSCORED" : grade.publishedAtMs() == null ? "DRAFT" : "PUBLISHED";
         var attachments = attachmentIds(row.id()).stream().map(files::attachment).toList();
-        return new Submission(row.id(), row.assignmentId(), row.userId(), null, row.description(), attachments,
+        return new Submission(row.id(), row.assignmentId(), row.userId(), row.groupId(), row.description(), attachments,
                 Instant.ofEpochMilli(row.submittedMs()), forTeacher ? gradeStatus : null, grade == null ? null
                         : new GradeDetails(grade.score(), grade.comment(), grade.publishedAtMs() == null ? null
                         : Instant.ofEpochMilli(grade.publishedAtMs())));
@@ -259,7 +285,7 @@ class SubmissionController implements FileDownloadAccess {
     }
 
     record SubmissionInput(UUID clientRequestId, String description, List<Long> uploadIds) {}
-    record SubmissionRow(long id, long assignmentId, long userId, String requestId, String description, long submittedMs) {}
+    record SubmissionRow(long id, long assignmentId, long userId, Long groupId, String requestId, String description, long submittedMs) {}
     record Submission(long id, long assignmentId, long submitterUserId, Long groupId, String description,
                       List<BusinessFiles.Attachment> attachments, Instant submittedAt, String gradeStatus,
                       GradeDetails grade) {}
@@ -267,5 +293,5 @@ class SubmissionController implements FileDownloadAccess {
     record Grade(BigDecimal score, String comment, Long publishedAtMs) {}
     record GradeDetails(BigDecimal score, String comment, Instant publishedAt) {}
     record Feedback(long submissionId, BigDecimal score, BigDecimal maxScore, String comment, Instant publishedAt) {}
-    record DownloadTarget(long offeringId, long userId) {}
+    record DownloadTarget(long offeringId, long userId, Long groupId) {}
 }

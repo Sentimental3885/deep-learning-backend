@@ -54,7 +54,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "dl.ai.deepseek.api-key=local-test-key",
         "dl.ai.deepseek.model=test-custom-model",
         "dl.ai.deepseek.max-output-tokens=321",
-        "dl.ai.deepseek.context-turns=1"
+        "dl.ai.deepseek.context-turns=1",
+        "dl.ai.deepseek.connect-timeout=1s",
+        "dl.ai.deepseek.request-timeout=2s"
 })
 class AiConversationIntegrationTests {
     private static final String AI = "/api/ai";
@@ -63,6 +65,8 @@ class AiConversationIntegrationTests {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final ConcurrentLinkedQueue<JsonNode> REQUESTS = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger RETRIES = new AtomicInteger();
+    private static final AtomicInteger TIMEOUT_ATTEMPTS = new AtomicInteger();
+    private static final CountDownLatch TIMEOUT_RELEASE = new CountDownLatch(1);
     private static final CountDownLatch PROVIDER_RECEIVED = new CountDownLatch(1);
     private static final CountDownLatch PROVIDER_RELEASE = new CountDownLatch(1);
     private static final HttpServer PROVIDER = stubProvider();
@@ -181,6 +185,30 @@ class AiConversationIntegrationTests {
         assertEquals(1, REQUESTS.stream().filter(requestBody -> lastQuestion(requestBody).equals("测试并发")).count());
     }
 
+    @Test
+    void timesOutAndKeepsTheOriginalQuestionForRetry() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        authenticateStudents();
+        long id = readId(mvc.perform(post(AI + "/conversations").header(HttpHeaders.AUTHORIZATION, LEFT))
+                .andExpect(status().isOk()));
+        String messages = AI + "/conversations/" + id + "/messages";
+        String request = message(UUID.randomUUID(), "模拟上游超时");
+        try {
+            mvc.perform(post(messages).header(HttpHeaders.AUTHORIZATION, LEFT)
+                            .contentType(MediaType.APPLICATION_JSON).content(request))
+                    .andExpect(status().isGatewayTimeout()).andExpect(jsonPath("$.code").value(50400));
+        } finally {
+            TIMEOUT_RELEASE.countDown();
+        }
+        var failed = mvc.perform(get(messages).header(HttpHeaders.AUTHORIZATION, LEFT))
+                .andExpect(jsonPath("$.data.items[0].status").value("FAILED"))
+                .andExpect(jsonPath("$.data.items[0].question").value("模拟上游超时")).andReturn();
+        long turnId = JSON.readTree(failed.getResponse().getContentAsByteArray()).path("data").path("items").path(0).path("id").asLong();
+        assertEquals(turnId, readId(mvc.perform(post(messages).header(HttpHeaders.AUTHORIZATION, LEFT)
+                        .contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isOk())));
+        assertEquals(2, TIMEOUT_ATTEMPTS.get());
+    }
+
     private void authenticateStudents() {
         when(authenticator.authenticate("student-left"))
                 .thenReturn(new LoginPrincipal(1, 1, Role.STUDENT, "left", 0, false));
@@ -212,6 +240,14 @@ class AiConversationIntegrationTests {
                     }
                     JsonNode request = JSON.readTree(exchange.getRequestBody());
                     REQUESTS.add(request);
+                    if (lastQuestion(request).equals("模拟上游超时") && TIMEOUT_ATTEMPTS.getAndIncrement() == 0) {
+                        try {
+                            TIMEOUT_RELEASE.await(5, TimeUnit.SECONDS);
+                        } catch (InterruptedException exception) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return;
+                    }
                     if (lastQuestion(request).equals("测试并发")) {
                         PROVIDER_RECEIVED.countDown();
                         try {
