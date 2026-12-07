@@ -76,7 +76,9 @@ class DeepLearningApplicationTests {
             assertEquals(List.of("ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="),
                     upload.headers().get("x-amz-checksum-sha256"));
             assertEquals(List.of("text/plain"), upload.headers().get("content-type"));
-            assertTrue(upload.url().contains("X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost%3Bx-amz-checksum-sha256"));
+            assertEquals(List.of("SHA256"), upload.headers().get("x-amz-sdk-checksum-algorithm"));
+            assertTrue(upload.url().contains(
+                    "X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost%3Bx-amz-checksum-sha256%3Bx-amz-sdk-checksum-algorithm"));
             assertFalse(upload.headers().containsKey("host"));
             assertFalse(upload.headers().containsKey("content-length"));
         } finally {

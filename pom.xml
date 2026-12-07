@@ -23,6 +23,11 @@
         <module>dl-auth</module>
         <module>dl-system</module>
         <module>dl-file</module>
+        <module>dl-ai</module>
+        <module>dl-academic</module>
+        <module>dl-interaction</module>
+        <module>dl-assignment</module>
+        <module>dl-learning</module>
         <module>dl-boot</module>
     </modules>
 
@@ -79,6 +84,31 @@
             <dependency>
                 <groupId>com.sentiexception</groupId>
                 <artifactId>dl-system</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.sentiexception</groupId>
+                <artifactId>dl-ai</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.sentiexception</groupId>
+                <artifactId>dl-academic</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.sentiexception</groupId>
+                <artifactId>dl-interaction</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.sentiexception</groupId>
+                <artifactId>dl-assignment</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.sentiexception</groupId>
+                <artifactId>dl-learning</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>

@@ -23,6 +23,14 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.HexFormat;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
@@ -35,12 +43,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=${DL_AUTH_TEST_JDBC_URL:}",
         "spring.datasource.username=${DL_AUTH_TEST_DB_USER:root}",
         "spring.datasource.password=${DL_AUTH_TEST_DB_PASSWORD:}",
+        "spring.data.redis.host=${DL_AUTH_TEST_REDIS_HOST:127.0.0.1}",
         "spring.data.redis.port=${DL_AUTH_TEST_REDIS_PORT:6379}",
+        "spring.data.redis.password=${DL_AUTH_TEST_REDIS_PASSWORD:}",
+        "spring.data.redis.database=${DL_AUTH_TEST_REDIS_DATABASE:0}",
         "dl.auth.jwt-secret=MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
         "dl.auth.ip-attempts=1000",
-        "dl.amazon.bucket=deep-learning-test",
-        "dl.amazon.access-key-id=test-access-key",
-        "dl.amazon.secret-access-key=test-secret-key"
+        "dl.amazon.bucket=${DL_S3_TEST_BUCKET:deep-learning-test}",
+        "dl.amazon.region=${DL_S3_TEST_REGION:us-east-1}",
+        "dl.amazon.endpoint=${DL_S3_TEST_ENDPOINT:}",
+        "dl.amazon.path-style-access=${DL_S3_TEST_PATH_STYLE:false}",
+        "dl.amazon.access-key-id=${DL_S3_TEST_ACCESS_KEY_ID:test-access-key}",
+        "dl.amazon.secret-access-key=${DL_S3_TEST_SECRET_ACCESS_KEY:test-secret-key}"
 })
 class AuthenticationIntegrationTests {
     private static final String PASSWORD = "Fixture-Password-2026";
@@ -204,6 +218,32 @@ class AuthenticationIntegrationTests {
                 BizCode.FILE_UPLOAD_SESSION_INVALID);
         failure(mvc.perform(delete(UPLOADS + "/" + id).headers(bearer(differentSchool.access()))),
                 BizCode.FILE_UPLOAD_SESSION_INVALID);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "DL_S3_TEST_BUCKET", matches = ".+")
+    void confirmsAFileUploadedToTheConfiguredS3TestBucket() throws Exception {
+        var learner = login(school, stid, PASSWORD);
+        byte[] bytes = ("S3 integration test " + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        var upload = data(send(post(UPLOADS), learner.access(), Map.of("originalFilename", "fixture.pdf",
+                "sha256", hash, "fileSize", bytes.length, "mimeType", "application/pdf")));
+        assertTrue(upload.path("needUpload").asBoolean());
+        var put = HttpRequest.newBuilder(URI.create(upload.path("uploadUrl").asString()))
+                .timeout(Duration.ofSeconds(20)).PUT(HttpRequest.BodyPublishers.ofByteArray(bytes));
+        upload.path("uploadHeaders").properties().forEach(entry ->
+                entry.getValue().forEach(value -> put.header(entry.getKey(), value.asString())));
+        try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
+            assertEquals(200, http.send(put.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+        }
+        String completePath = UPLOADS + "/" + upload.path("sessionId").asString() + "/complete";
+        long uploadId = data(mvc.perform(post(completePath).headers(bearer(learner.access())))).asLong();
+        assertTrue(uploadId > 0);
+        assertEquals(uploadId, data(mvc.perform(post(completePath).headers(bearer(learner.access())))).asLong());
+        assertEquals(hash, db.queryForObject("""
+                SELECT a.sha256 FROM file_upload u JOIN file_asset a ON a.id = u.asset_id
+                WHERE u.id = ? AND u.user_id = ? AND u.status = 0
+                """, String.class, uploadId, student));
     }
 
     private ResultActions send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,

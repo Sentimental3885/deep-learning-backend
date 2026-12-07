@@ -80,6 +80,7 @@ public class AmazonS3Client {
                 .key(objectKey)
                 .contentType(contentType)
                 .contentLength(size)
+                .checksumAlgorithm(ChecksumAlgorithm.SHA256)
                 .checksumSHA256(checksum)
                 .build();
         PresignedPutObjectRequest signedRequest = s3Presigner.presignPutObject(
@@ -242,6 +243,16 @@ public class AmazonS3Client {
                 .url()
                 .toString();
     }
+
+    public PresignedDownload presignDownload(String objectKey, String contentDisposition, Duration ttl) {
+        var request = GetObjectRequest.builder().bucket(properties.bucket()).key(objectKey)
+                .responseContentDisposition(contentDisposition).responseContentType("application/octet-stream").build();
+        var signed = s3Presigner.presignGetObject(GetObjectPresignRequest.builder()
+                .signatureDuration(ttl).getObjectRequest(request).build());
+        return new PresignedDownload(signed.url().toString(), signed.expiration());
+    }
+
+    public record PresignedDownload(String url, Instant expiresAt) {}
 
     public ResponseInputStream<GetObjectResponse> getObjectStream(String objectKey) {
         GetObjectRequest objectRequest = GetObjectRequest.builder()

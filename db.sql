@@ -1,3 +1,6 @@
+-- 当前项目的完整建表脚本，请在选定的空数据库中执行。
+-- 已纳入 docs/migrations 中 001–004 的表结构和索引。
+
 CREATE TABLE school (
                         id BIGINT NOT NULL AUTO_INCREMENT COMMENT '学校ID',
                         school_name VARCHAR(128) NOT NULL COMMENT '学校名称',
@@ -153,4 +156,192 @@ CREATE TABLE file_upload (
                              UNIQUE KEY uk_file_upload_session_id (session_id),
                              KEY idx_file_upload_asset_user (asset_id, user_id, status),
                              CONSTRAINT fk_file_upload_asset FOREIGN KEY (asset_id) REFERENCES file_asset (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE ai_conversation (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    title VARCHAR(80),
+    created_at_ms BIGINT NOT NULL,
+    updated_at_ms BIGINT NOT NULL,
+    PRIMARY KEY (id),
+    KEY idx_ai_conversation_owner (user_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE ai_turn (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    conversation_id BIGINT NOT NULL,
+    client_request_id CHAR(36) NOT NULL,
+    question TEXT NOT NULL,
+    answer MEDIUMTEXT,
+    model VARCHAR(128),
+    status VARCHAR(12) NOT NULL,
+    attempt_id CHAR(36),
+    pending_until_ms BIGINT,
+    created_at_ms BIGINT NOT NULL,
+    updated_at_ms BIGINT NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_ai_turn_request (conversation_id, client_request_id),
+    KEY idx_ai_turn_status (conversation_id, status, id),
+    CONSTRAINT fk_ai_turn_conversation FOREIGN KEY (conversation_id) REFERENCES ai_conversation (id),
+    CHECK (status IN ('PENDING', 'COMPLETED', 'FAILED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE academic_term (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    school_id BIGINT NOT NULL,
+    name VARCHAR(128) NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    is_current BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE KEY uk_academic_term_name (school_id, name),
+    FOREIGN KEY (school_id) REFERENCES school (id),
+    CHECK (start_date <= end_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE academic_course (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    school_id BIGINT NOT NULL,
+    code VARCHAR(64) NOT NULL,
+    name VARCHAR(128) NOT NULL,
+    description TEXT,
+    UNIQUE KEY uk_academic_course_code (school_id, code),
+    FOREIGN KEY (school_id) REFERENCES school (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE academic_offering (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    term_id BIGINT NOT NULL,
+    course_id BIGINT NOT NULL,
+    join_code CHAR(12) CHARACTER SET ascii COLLATE ascii_bin,
+    join_code_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    join_code_expires_ms BIGINT,
+    UNIQUE KEY uk_academic_join_code (join_code),
+    FOREIGN KEY (term_id) REFERENCES academic_term (id),
+    FOREIGN KEY (course_id) REFERENCES academic_course (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE academic_offering_teacher (
+    offering_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    PRIMARY KEY (offering_id, user_id),
+    KEY idx_academic_teacher_user (user_id, offering_id),
+    FOREIGN KEY (offering_id) REFERENCES academic_offering (id),
+    FOREIGN KEY (user_id) REFERENCES `user` (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE academic_enrollment (
+    offering_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    enrolled_at_ms BIGINT NOT NULL,
+    PRIMARY KEY (offering_id, user_id),
+    KEY idx_academic_enrollment_user (user_id, offering_id),
+    FOREIGN KEY (offering_id) REFERENCES academic_offering (id),
+    FOREIGN KEY (user_id) REFERENCES `user` (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE academic_schedule_slot (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    offering_id BIGINT NOT NULL,
+    day_of_week TINYINT NOT NULL,
+    start_section TINYINT NOT NULL,
+    end_section TINYINT NOT NULL,
+    start_week SMALLINT NOT NULL,
+    end_week SMALLINT NOT NULL,
+    week_pattern VARCHAR(4) NOT NULL,
+    classroom VARCHAR(128) NOT NULL,
+    FOREIGN KEY (offering_id) REFERENCES academic_offering (id),
+    CHECK (day_of_week BETWEEN 1 AND 7),
+    CHECK (start_section BETWEEN 1 AND 12 AND end_section BETWEEN start_section AND 12),
+    CHECK (start_week BETWEEN 1 AND 53 AND end_week BETWEEN start_week AND 53),
+    CHECK (week_pattern IN ('ALL', 'ODD', 'EVEN'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE academic_material (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    offering_id BIGINT NOT NULL,
+    type VARCHAR(16) NOT NULL,
+    title VARCHAR(128) NOT NULL,
+    description TEXT,
+    teaching_week SMALLINT,
+    question_count INT,
+    knowledge_points JSON,
+    published BOOLEAN NOT NULL DEFAULT FALSE,
+    KEY idx_academic_material_list (offering_id, type, id),
+    FOREIGN KEY (offering_id) REFERENCES academic_offering (id),
+    CHECK (type IN ('SYLLABUS', 'SLIDES', 'QUESTION_BANK'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE academic_material_file (
+    material_id BIGINT NOT NULL,
+    upload_id BIGINT NOT NULL,
+    position SMALLINT NOT NULL,
+    PRIMARY KEY (material_id, upload_id),
+    UNIQUE KEY uk_academic_material_position (material_id, position),
+    FOREIGN KEY (material_id) REFERENCES academic_material (id),
+    FOREIGN KEY (upload_id) REFERENCES file_upload (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE INDEX idx_file_upload_expiration ON file_upload (status, update_time, id);
+
+CREATE TABLE coursework_assignment (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    offering_id BIGINT NOT NULL,
+    title VARCHAR(128) NOT NULL,
+    requirements TEXT,
+    submission_instructions TEXT,
+    grading_instructions TEXT,
+    due_at_ms BIGINT NOT NULL,
+    max_score DECIMAL(9,2) NOT NULL,
+    published_at_ms BIGINT,
+    KEY idx_coursework_offering (offering_id, published_at_ms, due_at_ms),
+    FOREIGN KEY (offering_id) REFERENCES academic_offering (id),
+    CHECK (max_score > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE coursework_submission (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    assignment_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    client_request_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    description TEXT,
+    submitted_at_ms BIGINT NOT NULL,
+    UNIQUE KEY uk_coursework_submission (assignment_id, user_id),
+    FOREIGN KEY (assignment_id) REFERENCES coursework_assignment (id),
+    FOREIGN KEY (user_id) REFERENCES `user` (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE coursework_submission_file (
+    submission_id BIGINT NOT NULL,
+    upload_id BIGINT NOT NULL,
+    position SMALLINT NOT NULL,
+    PRIMARY KEY (submission_id, upload_id),
+    UNIQUE KEY uk_coursework_submission_position (submission_id, position),
+    FOREIGN KEY (submission_id) REFERENCES coursework_submission (id),
+    FOREIGN KEY (upload_id) REFERENCES file_upload (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE coursework_grade (
+    submission_id BIGINT NOT NULL PRIMARY KEY,
+    score DECIMAL(9,2) NOT NULL,
+    comment TEXT,
+    published_at_ms BIGINT,
+    FOREIGN KEY (submission_id) REFERENCES coursework_submission (id),
+    CHECK (score >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE interaction_notification (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    type VARCHAR(32) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    offering_id BIGINT NOT NULL,
+    assignment_id BIGINT NOT NULL,
+    submission_id BIGINT NOT NULL,
+    created_at_ms BIGINT NOT NULL,
+    read_at_ms BIGINT,
+    UNIQUE KEY uk_interaction_notification_event (user_id, type, submission_id),
+    KEY idx_interaction_notification_recipient (user_id, read_at_ms, id),
+    FOREIGN KEY (user_id) REFERENCES `user` (id),
+    FOREIGN KEY (submission_id) REFERENCES coursework_submission (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

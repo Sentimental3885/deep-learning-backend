@@ -36,7 +36,18 @@ public enum BizCode {
     FILE_UPLOAD_INVALID_OBJECT(42201, "上传对象缺失或与声明不一致", 422),
     FILE_STORAGE_UNAVAILABLE(50301, "文件存储暂不可用", 503),
 
-
+    AI_CONVERSATION_NOT_FOUND(40404, "会话不存在或不可访问", 404),
+    AI_MESSAGE_PENDING(40908, "会话正在生成回复，请稍后重试", 409),
+    AI_MESSAGE_CONFLICT(40909, "相同的消息标识已用于其他内容", 409),
+    AI_UPSTREAM_ERROR(50200, "DeepSeek 暂时无法生成回复", 502),
+    AI_NOT_CONFIGURED(50302, "AI 助手尚未配置", 503),
+    AI_UPSTREAM_RATE_LIMITED(50303, "DeepSeek 当前繁忙，请稍后重试", 503),
+    AI_UPSTREAM_TIMEOUT(50400, "DeepSeek 回复超时，请重试", 504),
+    RESOURCE_NOT_FOUND(40405, "资源不存在或不可访问", 404),
+    BUSINESS_CONFLICT(40910, "业务记录已存在或状态不允许此操作", 409),
+    JOIN_CODE_INVALID(40002, "课程码无效", 400),
+    JOIN_CODE_INACTIVE(40911, "课程码未启用或已过期", 409),
+    SUBMISSION_CLOSED(40912, "作业已截止或不可提交", 409),
 
     ;
 

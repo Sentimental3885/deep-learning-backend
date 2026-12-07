@@ -3,6 +3,15 @@ spring:
     name: deep-learning-backend
 
 dl:
+  ai:
+    deepseek:
+      api-key: ${DEEPSEEK_API_KEY:}
+      model: ${DEEPSEEK_MODEL:deepseek-flash}
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      connect-timeout: ${DEEPSEEK_CONNECT_TIMEOUT:5s}
+      request-timeout: ${DEEPSEEK_REQUEST_TIMEOUT:60s}
+      max-output-tokens: ${DEEPSEEK_MAX_OUTPUT_TOKENS:2048}
+      context-turns: ${DEEPSEEK_CONTEXT_TURNS:12}
   auth:
     jwt-secret: ${DL_AUTH_JWT_SECRET:}
   amazon:
@@ -12,5 +21,3 @@ dl:
     path-style-access: ${DL_AMAZON_PATH_STYLE_ACCESS:false}
     access-key-id: ${DL_AMAZON_ACCESS_KEY_ID:}
     secret-access-key: ${DL_AMAZON_SECRET_ACCESS_KEY:}
-
-
