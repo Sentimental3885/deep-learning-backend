@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${DL_MYSQL_URL}
+    username: ${DL_MYSQL_USERNAME}
+    password: ${DL_MYSQL_PASSWORD}
+  data:
+    redis:
+      host: ${DL_REDIS_HOST}
+      port: ${DL_REDIS_PORT:6379}
+      password: ${DL_REDIS_PASSWORD}
+      ssl:
+        enabled: ${DL_REDIS_SSL_ENABLED:false}

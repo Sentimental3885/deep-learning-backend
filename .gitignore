@@ -3,6 +3,12 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+# 本地部署变量和数据库备份
+/.env
+/.env.*
+!/.env.example
+/backups/
+
 ### STS ###
 .apt_generated
 .classpath

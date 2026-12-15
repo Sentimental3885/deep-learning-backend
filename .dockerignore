@@ -1,0 +1,11 @@
+.git
+.agents
+.codex
+.idea
+.vscode
+**/.aws
+**/.env
+**/.env.*
+**/target
+**/*.iml
+backups

@@ -1,0 +1,75 @@
+services:
+  backend:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${DL_BACKEND_BIND:-127.0.0.1}:${DL_BACKEND_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DL_MYSQL_URL: ${DL_MYSQL_URL:-jdbc:mysql://mysql:3306/${DL_MYSQL_DATABASE:-dl_db}}
+      DL_MYSQL_USERNAME: ${DL_MYSQL_USERNAME:?Set DL_MYSQL_USERNAME}
+      DL_MYSQL_PASSWORD: ${DL_MYSQL_PASSWORD:?Set DL_MYSQL_PASSWORD}
+      DL_REDIS_HOST: ${DL_REDIS_HOST:-redis}
+      DL_REDIS_PORT: ${DL_REDIS_PORT:-6379}
+      DL_REDIS_PASSWORD: ${DL_REDIS_PASSWORD:?Set DL_REDIS_PASSWORD}
+      DL_REDIS_SSL_ENABLED: ${DL_REDIS_SSL_ENABLED:-false}
+      DL_AUTH_JWT_SECRET: ${DL_AUTH_JWT_SECRET:?Set DL_AUTH_JWT_SECRET}
+      DL_AMAZON_BUCKET: ${DL_AMAZON_BUCKET:-}
+      DL_AMAZON_REGION: ${DL_AMAZON_REGION:-us-east-1}
+      DL_AMAZON_ENDPOINT: ${DL_AMAZON_ENDPOINT:-}
+      DL_AMAZON_PATH_STYLE_ACCESS: ${DL_AMAZON_PATH_STYLE_ACCESS:-false}
+      DL_AMAZON_ACCESS_KEY_ID: ${DL_AMAZON_ACCESS_KEY_ID:-}
+      DL_AMAZON_SECRET_ACCESS_KEY: ${DL_AMAZON_SECRET_ACCESS_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_CONNECT_TIMEOUT: ${DEEPSEEK_CONNECT_TIMEOUT:-5s}
+      DEEPSEEK_REQUEST_TIMEOUT: ${DEEPSEEK_REQUEST_TIMEOUT:-60s}
+      DEEPSEEK_MAX_OUTPUT_TOKENS: ${DEEPSEEK_MAX_OUTPUT_TOKENS:-2048}
+      DEEPSEEK_CONTEXT_TURNS: ${DEEPSEEK_CONTEXT_TURNS:-12}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.0.35
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DL_MYSQL_DATABASE:-dl_db}
+      MYSQL_USER: ${DL_MYSQL_USERNAME:?Set DL_MYSQL_USERNAME}
+      MYSQL_PASSWORD: ${DL_MYSQL_PASSWORD:?Set DL_MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DL_MYSQL_ROOT_PASSWORD:-}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./db.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP --host=127.0.0.1
+          --user="$$MYSQL_USER" --database="$$MYSQL_DATABASE"
+          --execute='SELECT 1 FROM school LIMIT 1'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${DL_REDIS_PASSWORD:?Set DL_REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${DL_REDIS_PASSWORD:?Set DL_REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --raw ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  mysql-data:
+  redis-data:
