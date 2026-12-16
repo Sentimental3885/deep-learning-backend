@@ -29,10 +29,11 @@ class BusinessFileController {
 
     @GetMapping("/{uploadId}/download")
     Result<BusinessFiles.Download> download(@PathVariable long uploadId, @RequestParam String contextType,
-                                             @RequestParam long contextId) {
+                                             @RequestParam long contextId,
+                                             @RequestParam(defaultValue = "false") boolean preview) {
         access.stream().filter(policy -> policy.contextType().equals(contextType)).findFirst()
                 .orElseThrow(() -> new BizException(BizCode.FILE_NOT_FOUND))
                 .requireAccess(CurrentUser.require(), contextId, uploadId);
-        return Result.success(files.download(uploadId));
+        return Result.success(files.download(uploadId, preview));
     }
 }

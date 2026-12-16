@@ -10,6 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import io.jsonwebtoken.Jwts;
 
 import javax.crypto.spec.SecretKeySpec;
@@ -19,6 +20,10 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -44,6 +49,34 @@ class DeepLearningApplicationTests {
     @Test
     void contextLoads() {
         assertNotNull(fileUploads);
+    }
+
+    @Test
+    void apiDocumentationMatchesAllRegisteredApiRoutes() throws Exception {
+        Path document = Path.of("docs/api.md");
+        if (!Files.exists(document)) {
+            document = Path.of("..").resolve(document);
+        }
+        var entry = Pattern.compile("`((?:(?:GET|POST|PUT|PATCH|DELETE), )*(?:GET|POST|PUT|PATCH|DELETE)) (/api/[^ `?]+)(?:\\?[^ `]*)?`");
+        var documented = new TreeSet<String>();
+        for (String line : Files.readAllLines(document)) {
+            if (!line.startsWith("|")) {
+                continue;
+            }
+            var matches = entry.matcher(line);
+            while (matches.find()) {
+                for (String method : matches.group(1).split(", ")) {
+                    documented.add(method + " " + matches.group(2));
+                }
+            }
+        }
+        assertFalse(documented.isEmpty());
+        var mappings = webContext.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
+        var registered = new TreeSet<String>();
+        mappings.getHandlerMethods().keySet().forEach(info -> info.getPatternValues().stream()
+                .filter(path -> path.startsWith("/api/")).forEach(path -> info.getMethodsCondition().getMethods()
+                        .forEach(method -> registered.add(method.name() + " " + path))));
+        assertEquals(documented, registered);
     }
 
     @Test

@@ -20,6 +20,8 @@ import java.util.function.Consumer;
 
 @Service
 public class BusinessFiles {
+    private static final Set<String> PREVIEWABLE = Set.of("application/pdf", "image/png", "image/jpeg",
+            "image/gif", "image/webp", "image/avif", "image/bmp");
     private static final String FILE_DETAILS = """
             SELECT u.id AS uploadId, u.original_filename AS filename, a.mime_type AS mimeType,
                    a.file_size AS fileSize, a.object_key AS objectKey
@@ -65,12 +67,15 @@ public class BusinessFiles {
         return findAttached(id).attachment();
     }
 
-    public Download download(long id) {
+    public Download download(long id, boolean preview) {
         StoredFile file = findAttached(id);
-        String disposition = ContentDisposition.attachment().filename(file.filename(), StandardCharsets.UTF_8)
+        boolean inline = preview && PREVIEWABLE.contains(file.mimeType());
+        String disposition = (inline ? ContentDisposition.inline() : ContentDisposition.attachment())
+                .filename(file.filename(), StandardCharsets.UTF_8)
                 .build().toString();
         try {
-            var signed = storage.presignDownload(file.objectKey(), disposition, Duration.ofMinutes(5));
+            var signed = storage.presignDownload(file.objectKey(), disposition,
+                    inline ? file.mimeType() : "application/octet-stream", Duration.ofMinutes(5));
             return new Download(file.filename(), file.mimeType(), file.fileSize(), signed.url(), signed.expiresAt());
         } catch (SdkException | IllegalArgumentException failure) {
             throw new BizException(BizCode.FILE_STORAGE_UNAVAILABLE, failure);

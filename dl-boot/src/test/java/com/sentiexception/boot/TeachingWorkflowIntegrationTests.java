@@ -111,6 +111,11 @@ class TeachingWorkflowIntegrationTests {
         String file = "/api/files/" + materialFile + "/download?contextType=MATERIAL&contextId=" + material;
         run(get(file), "learner").andExpect(status().isOk()).andExpect(jsonPath("$.data.downloadUrl").isString());
         run(get(file), "outsider").andExpect(status().isNotFound());
+        run(get(file).param("preview", "true"), "outsider").andExpect(status().isNotFound());
+        String preview = data(run(get(file).param("preview", "true"), "learner").andExpect(status().isOk()))
+                .path("downloadUrl").asString();
+        org.junit.jupiter.api.Assertions.assertTrue(preview.contains("response-content-disposition=inline"));
+        org.junit.jupiter.api.Assertions.assertTrue(preview.contains("response-content-type=application%2Fpdf"));
 
         long assignment = id(body(post(scope + "/assignments"), "teacher", Map.of("type", "INDIVIDUAL",
                 "title", "提交实验", "dueAt", Instant.now().plusSeconds(3600).toString(), "maxScore", 100)));

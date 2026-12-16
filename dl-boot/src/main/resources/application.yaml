@@ -1,6 +1,11 @@
 spring:
   application:
     name: deep-learning-backend
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://202.194.14.120:3306/java_1_18?allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DL_MYSQL_USERNAME}
+    password: ${DL_MYSQL_PASSWORD}
 
 dl:
   ai:
@@ -21,3 +26,5 @@ dl:
     path-style-access: ${DL_AMAZON_PATH_STYLE_ACCESS:false}
     access-key-id: ${DL_AMAZON_ACCESS_KEY_ID:}
     secret-access-key: ${DL_AMAZON_SECRET_ACCESS_KEY:}
+
+

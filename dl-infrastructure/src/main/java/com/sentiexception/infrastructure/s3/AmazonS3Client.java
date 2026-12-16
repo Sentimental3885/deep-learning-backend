@@ -244,9 +244,9 @@ public class AmazonS3Client {
                 .toString();
     }
 
-    public PresignedDownload presignDownload(String objectKey, String contentDisposition, Duration ttl) {
+    public PresignedDownload presignDownload(String objectKey, String contentDisposition, String contentType, Duration ttl) {
         var request = GetObjectRequest.builder().bucket(properties.bucket()).key(objectKey)
-                .responseContentDisposition(contentDisposition).responseContentType("application/octet-stream").build();
+                .responseContentDisposition(contentDisposition).responseContentType(contentType).build();
         var signed = s3Presigner.presignGetObject(GetObjectPresignRequest.builder()
                 .signatureDuration(ttl).getObjectRequest(request).build());
         return new PresignedDownload(signed.url().toString(), signed.expiration());
