@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.academic.mapper.ScheduleMapper">
+
+    <sql id="SLOT_COLUMNS">
+        s.day_of_week AS dayOfWeek, s.start_section AS startSection, s.end_section AS endSection,
+        s.start_week AS startWeek, s.end_week AS endWeek, s.week_pattern AS weekPattern, s.classroom
+    </sql>
+
+    <select id="findSlots" resultType="com.sentiexception.academic.domain.vo.ScheduleSlotVO">
+        SELECT
+        <include refid="SLOT_COLUMNS"/>
+        FROM academic_schedule_slot s WHERE s.offering_id = #{offeringId}
+        ORDER BY s.day_of_week, s.start_section, s.start_week, s.id
+    </select>
+
+    <delete id="deleteSlots">
+        DELETE FROM academic_schedule_slot WHERE offering_id = #{offeringId}
+    </delete>
+
+    <insert id="insertSlot">
+        INSERT INTO academic_schedule_slot (offering_id, day_of_week, start_section, end_section,
+                                            start_week, end_week, week_pattern, classroom)
+        VALUES (#{offeringId}, #{slot.dayOfWeek}, #{slot.startSection}, #{slot.endSection}, #{slot.startWeek}, #{slot.endWeek}, #{slot.weekPattern}, #{slot.classroom})
+    </insert>
+
+    <select id="findTimetable" resultType="com.sentiexception.academic.domain.query.TimetableRow">
+        <bind name="parityValue" value="week % 2 == 0 ? 'EVEN' : 'ODD'"/>
+        SELECT o.id AS offeringId, c.name AS courseName,
+        <include refid="SLOT_COLUMNS"/>
+        FROM academic_enrollment e JOIN academic_offering o ON o.id = e.offering_id
+        JOIN academic_course c ON c.id = o.course_id JOIN academic_schedule_slot s ON s.offering_id = o.id
+        WHERE e.user_id = #{actor.userId} AND o.term_id = #{termId} AND #{week} BETWEEN s.start_week AND s.end_week
+        AND (s.week_pattern = 'ALL' OR s.week_pattern = #{parityValue})
+        ORDER BY s.day_of_week, s.start_section, o.id
+    </select>
+
+    <select id="findTerm" resultType="com.sentiexception.academic.domain.query.TermDates">
+        SELECT start_date AS startDate, end_date AS endDate FROM academic_term WHERE id = #{termId} AND school_id = #{schoolId}
+    </select>
+
+</mapper>

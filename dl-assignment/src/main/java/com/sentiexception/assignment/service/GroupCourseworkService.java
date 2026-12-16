@@ -5,8 +5,9 @@ import com.sentiexception.assignment.domain.dto.GroupLeaderDTO;
 import com.sentiexception.assignment.domain.dto.GroupNameDTO;
 import com.sentiexception.assignment.domain.dto.GroupSubmissionDTO;
 import com.sentiexception.assignment.domain.enums.AssignmentType;
-import com.sentiexception.assignment.domain.po.AssignmentPO;
-import com.sentiexception.assignment.domain.po.CourseworkGroupPO;
+import com.sentiexception.assignment.domain.po.GroupCourseworkPO;
+import com.sentiexception.assignment.domain.query.AssignmentRow;
+import com.sentiexception.assignment.domain.query.CourseworkGroupRow;
 import com.sentiexception.assignment.domain.vo.GroupSummaryVO;
 import com.sentiexception.assignment.domain.vo.SubmissionVO;
 import com.sentiexception.assignment.mapper.GroupCourseworkMapper;
@@ -46,8 +47,13 @@ public class GroupCourseworkService {
         teacherWrite(offeringId, assignmentId);
         String name = checkedTitle(input.name());
         try {
-            long id = mapper.insertGroup(assignmentId, name);
-            return summary(assignmentId, new CourseworkGroupPO(id, name, null));
+            var entity = GroupCourseworkPO.builder()
+                    .assignmentId(assignmentId)
+                    .name(name)
+                    .build();
+            mapper.insert(entity);
+            long id = entity.getId();
+            return summary(assignmentId, new CourseworkGroupRow(id, name, null));
         } catch (DuplicateKeyException duplicate) {
             throw new BizException(BizCode.BUSINESS_CONFLICT, "小组名称已存在");
         }
@@ -56,7 +62,7 @@ public class GroupCourseworkService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public GroupSummaryVO addMember(long offeringId, long assignmentId, long groupId, long userId) {
         teacherWrite(offeringId, assignmentId);
-        CourseworkGroupPO group = group(assignmentId, groupId);
+        CourseworkGroupRow group = group(assignmentId, groupId);
         if (member(groupId, userId)) {
             return summary(assignmentId, group);
         }
@@ -124,7 +130,7 @@ public class GroupCourseworkService {
                 input.description(), ids, shared);
     }
 
-    CourseworkGroupPO workspace(long offeringId, long assignmentId, long groupId, boolean teacherAllowed, boolean lock) {
+    CourseworkGroupRow workspace(long offeringId, long assignmentId, long groupId, boolean teacherAllowed, boolean lock) {
         var actor = CurrentUser.require();
         boolean teacher = teacherAllowed && actor.role() == Role.TEACHER;
         if (teacher) {
@@ -137,7 +143,7 @@ public class GroupCourseworkService {
             requireStudent(actor, offeringId);
         }
         assignment(offeringId, assignmentId, !teacher, lock);
-        CourseworkGroupPO group = group(assignmentId, groupId);
+        CourseworkGroupRow group = group(assignmentId, groupId);
         if (!teacher) {
             requireMember(groupId, actor.userId());
         }
@@ -153,7 +159,7 @@ public class GroupCourseworkService {
         assignment(offeringId, assignmentId, false, true);
     }
 
-    private AssignmentPO assignment(long offeringId, long assignmentId, boolean published, boolean lock) {
+    private AssignmentRow assignment(long offeringId, long assignmentId, boolean published, boolean lock) {
         var assignment = assignments.require(offeringId, assignmentId, published, lock);
         if (assignment.type() != AssignmentType.GROUP) {
             throw new BizException(BizCode.RESOURCE_NOT_FOUND);
@@ -168,7 +174,7 @@ public class GroupCourseworkService {
         access.requireMember(actor, offeringId);
     }
 
-    private CourseworkGroupPO group(long assignmentId, long id) {
+    private CourseworkGroupRow group(long assignmentId, long id) {
         return mapper.findGroup(id, assignmentId)
                 .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
     }
@@ -187,13 +193,13 @@ public class GroupCourseworkService {
         mapper.updateLeader(groupId, user);
     }
 
-    static void requireLeader(CourseworkGroupPO group, long user) {
+    static void requireLeader(CourseworkGroupRow group, long user) {
         if (!Objects.equals(group.leaderUserId(), user)) {
             throw new BizException(BizCode.FORBIDDEN, "该操作仅当前组长可执行");
         }
     }
 
-    private GroupSummaryVO summary(long assignmentId, CourseworkGroupPO group) {
+    private GroupSummaryVO summary(long assignmentId, CourseworkGroupRow group) {
         var people = mapper.findMembers(group);
         var progress = mapper.taskProgress(group);
         String status = submissions.findGroup(assignmentId, group.id()).isPresent() ? "SUBMITTED" : "NOT_SUBMITTED";

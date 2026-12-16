@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.interaction.mapper.ForumMapper">
+
+    <sql id="POST_SCOPE">
+        FROM interaction_forum_post p JOIN interaction_forum_category c ON c.id = p.category_id
+        WHERE c.school_id = #{schoolId}
+    </sql>
+
+    <sql id="POST_FIELDS">
+        p.id, p.title, p.category_id AS categoryId, c.name AS categoryName, p.author_user_id AS authorUserId,
+        p.created_at_ms
+    </sql>
+
+    <sql id="CATEGORY_FILTER">
+        <include refid="POST_SCOPE"/>
+        AND (#{categoryId} IS NULL OR p.category_id = #{categoryId})
+    </sql>
+
+    <select id="findCategories" resultType="com.sentiexception.interaction.domain.vo.CategoryVO">
+        SELECT id, name FROM interaction_forum_category WHERE school_id = #{schoolId} ORDER BY id
+    </select>
+
+    <insert id="insertCategoryWithKey" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO interaction_forum_category (school_id, name) VALUES (#{schoolId}, #{name})
+    </insert>
+
+    <select id="findCategory" resultType="java.lang.Long">
+        SELECT id FROM interaction_forum_category WHERE id = #{input.categoryId} AND school_id = #{actor.schoolId}
+    </select>
+
+    <insert id="insertPostWithKey" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO interaction_forum_post (category_id, author_user_id, title, content, created_at_ms)
+        VALUES (#{input.categoryId}, #{actor.userId}, #{title}, #{content}, #{now})
+    </insert>
+
+    <select id="findPost" resultType="com.sentiexception.interaction.domain.query.PostRow">
+        SELECT
+        <include refid="POST_FIELDS"/>
+        , p.content
+        <include refid="POST_SCOPE"/>
+        AND p.id = #{postId}
+    </select>
+
+    <select id="countPosts" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="CATEGORY_FILTER"/>
+    </select>
+
+    <select id="findPosts" resultType="com.sentiexception.interaction.domain.query.PostSummaryRow">
+        SELECT
+        <include refid="POST_FIELDS"/>
+        <include refid="CATEGORY_FILTER"/>
+        ORDER BY p.id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+</mapper>

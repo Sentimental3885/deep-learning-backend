@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.system.mapper.SchoolDirectoryMapper">
+
+    <select id="accounts" resultType="com.sentiexception.system.domain.vo.DirectoryAccountVO">
+        SELECT u.id AS userId, u.stid, COALESCE(s.name, t.name) AS name, u.role, s.clazz_id AS clazzId, u.status FROM `user` u LEFT JOIN student s ON s.user_id = u.id LEFT JOIN teacher t ON t.user_id = u.id
+        WHERE u.school_id = #{schoolId} AND (#{role} IS NULL OR u.role = #{role})
+        AND (#{status} IS NULL OR u.status = #{status})
+        AND (u.stid LIKE #{keyword} OR COALESCE(s.name, t.name) LIKE #{keyword}) ORDER BY u.id
+    </select>
+
+    <select id="majors" resultType="com.sentiexception.system.domain.vo.MajorVO">
+        SELECT id, name  FROM major WHERE school_id = #{schoolId} ORDER BY id
+    </select>
+
+    <select id="classes" resultType="com.sentiexception.system.domain.vo.SchoolClassVO">
+        SELECT id, major_id AS majorId, name, enrollment_year AS enrollmentYear  FROM clazz WHERE school_id = #{schoolId} AND (#{majorId} IS NULL OR major_id = #{majorId}) ORDER BY id
+    </select>
+
+    <select id="majorExists" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM major WHERE school_id = #{schoolId} AND id = #{id})
+    </select>
+
+    <select id="classExists" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM clazz WHERE school_id = #{schoolId} AND id = #{id})
+    </select>
+
+    <select id="schoolExists" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM school WHERE id = #{schoolId})
+    </select>
+
+    <insert id="insertMajorWithKey" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO major (school_id, name) VALUES (#{schoolId}, #{name})
+    </insert>
+
+    <update id="updateMajor">
+        UPDATE major SET name = #{name} WHERE id = #{id} AND school_id = #{schoolId}
+    </update>
+
+    <insert id="insertClassWithKey" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO clazz (school_id, major_id, name, enrollment_year) VALUES (#{schoolId}, #{input.majorId}, #{name}, #{input.enrollmentYear})
+    </insert>
+
+    <update id="updateClass">
+        UPDATE clazz SET major_id = #{input.majorId}, name = #{name}, enrollment_year = #{input.enrollmentYear}
+        WHERE id = #{id} AND school_id = #{schoolId}
+    </update>
+
+</mapper>

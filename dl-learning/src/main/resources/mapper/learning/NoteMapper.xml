@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.learning.mapper.NoteMapper">
+
+    <sql id="NOTE_COLUMNS">
+        id, title, content, starred, version, updated_at_ms AS updatedAtMs
+    </sql>
+
+    <sql id="NOTES_SCOPE">
+        FROM learning_note WHERE notebook_id = #{notebookId}
+    </sql>
+
+    <select id="countNotes" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="NOTES_SCOPE"/>
+    </select>
+
+    <select id="findNotes" resultType="com.sentiexception.learning.domain.query.NoteRow">
+        SELECT
+        <include refid="NOTE_COLUMNS"/>
+        <include refid="NOTES_SCOPE"/>
+        ORDER BY starred DESC, updated_at_ms DESC, id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <update id="updateNote">
+        UPDATE learning_note SET title = #{title}, content = #{input.content}, starred = #{input.starred},
+               updated_at_ms = #{now}, version = version + 1
+        WHERE notebook_id = #{notebookId} AND id = #{noteId} AND version = #{input.version}
+    </update>
+
+    <select id="findNote" resultType="com.sentiexception.learning.domain.query.NoteRow">
+        SELECT
+        <include refid="NOTE_COLUMNS"/>
+         FROM learning_note WHERE notebook_id = #{notebookId} AND id = #{noteId}
+    </select>
+
+</mapper>

@@ -7,14 +7,14 @@ import com.sentiexception.file.config.FileUploadProperties;
 import com.sentiexception.file.domain.dto.UploadRequestDTO;
 import com.sentiexception.file.domain.enums.UploadTransition;
 import com.sentiexception.file.domain.model.UploadSession;
-import com.sentiexception.file.domain.po.FileAssetPO;
 import com.sentiexception.file.domain.po.NewUploadPO;
 import com.sentiexception.file.domain.query.CompletedUploadRow;
+import com.sentiexception.file.domain.query.FileAssetRow;
 import com.sentiexception.file.domain.vo.StartUploadVO;
 import com.sentiexception.file.mapper.FileUploadMapper;
+import com.sentiexception.infrastructure.s3.AmazonS3Client;
 import com.sentiexception.infrastructure.s3.AmazonS3Client.PresignedUpload;
 import com.sentiexception.infrastructure.s3.AmazonS3Client.UploadedObject;
-import com.sentiexception.infrastructure.s3.AmazonS3Client;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
@@ -184,7 +184,7 @@ public class FileUploadService {
                     return activeUploadId(existing);
                 }
 
-                FileAssetPO asset = files.findAsset(session.expectedSha256(), session.expectedSize());
+                FileAssetRow asset = files.findAsset(session.expectedSha256(), session.expectedSize());
                 if (asset == null) {
                     String candidate = "assets/" + UUID.randomUUID();
                     files.reserveAsset(candidate, session.expectedSha256(), session.expectedSize(),

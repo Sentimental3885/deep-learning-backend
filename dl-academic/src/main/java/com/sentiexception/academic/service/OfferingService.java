@@ -2,6 +2,7 @@ package com.sentiexception.academic.service;
 
 import com.sentiexception.academic.domain.dto.OfferingDTO;
 import com.sentiexception.academic.domain.dto.TeachersDTO;
+import com.sentiexception.academic.domain.po.OfferingPO;
 import com.sentiexception.academic.domain.vo.OfferingDetailsVO;
 import com.sentiexception.academic.mapper.OfferingMapper;
 import com.sentiexception.common.exception.BizCode;
@@ -30,9 +31,14 @@ public class OfferingService {
 
     @Transactional
     public OfferingDetailsVO createOffering(OfferingDTO input) {
-        requireReference("academic_term", input.termId());
-        requireReference("academic_course", input.courseId());
-        long id = mapper.insertOffering(input);
+        requireTerm(input.termId());
+        requireCourse(input.courseId());
+        var entity = OfferingPO.builder()
+                .termId(input.termId())
+                .courseId(input.courseId())
+                .build();
+        mapper.insert(entity);
+        long id = entity.getId();
         replaceTeachers(id, school(), input.teacherIds());
         return details(id);
     }
@@ -70,8 +76,13 @@ public class OfferingService {
         }
     }
 
-    void requireReference(String table, long id) {
-        mapper.findReference(table, id, school())
+    void requireTerm(long id) {
+        mapper.findTerm(id, school())
+                .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
+    }
+
+    void requireCourse(long id) {
+        mapper.findCourse(id, school())
                 .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
     }
 

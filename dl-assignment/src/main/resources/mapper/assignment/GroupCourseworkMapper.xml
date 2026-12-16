@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.assignment.mapper.GroupCourseworkMapper">
+
+    <sql id="GROUP_COLUMNS">
+        id, name, leader_user_id AS leaderUserId
+    </sql>
+
+    <select id="findGroups" resultType="com.sentiexception.assignment.domain.query.CourseworkGroupRow">
+        SELECT
+        <include refid="GROUP_COLUMNS"/>
+         FROM coursework_group WHERE assignment_id = #{assignmentId} ORDER BY id
+    </select>
+
+    <select id="findStudent" resultType="java.lang.Integer">
+        SELECT 1 FROM academic_enrollment e JOIN `user` u ON u.id = e.user_id
+        WHERE e.offering_id = #{offeringId} AND e.user_id = #{userId} AND u.role = 3 AND u.status = 0
+    </select>
+
+    <insert id="insertMember">
+        INSERT INTO coursework_group_member (assignment_id, group_id, user_id) VALUES (#{assignmentId}, #{groupId}, #{userId})
+    </insert>
+
+    <select id="findGroupId" resultType="java.lang.Long">
+        SELECT group_id FROM coursework_group_member WHERE assignment_id = #{assignmentId} AND user_id = #{actor.userId}
+    </select>
+
+    <select id="findUpload" resultType="java.lang.Long">
+        SELECT upload_id FROM coursework_group_artifact WHERE id = #{artifact} AND group_id = #{groupId}
+    </select>
+
+    <select id="findDownloadTarget" resultType="com.sentiexception.assignment.domain.query.ArtifactTarget">
+        SELECT f.group_id AS groupId, a.offering_id AS offeringId FROM coursework_group_artifact f
+        JOIN coursework_group g ON g.id = f.group_id JOIN coursework_assignment a ON a.id = g.assignment_id
+        WHERE f.id = #{contextId} AND f.upload_id = #{uploadId} AND a.published_at_ms IS NOT NULL
+    </select>
+
+    <select id="findGroup" resultType="com.sentiexception.assignment.domain.query.CourseworkGroupRow">
+        SELECT
+        <include refid="GROUP_COLUMNS"/>
+         FROM coursework_group WHERE id = #{id} AND assignment_id = #{assignmentId}
+    </select>
+
+    <select id="findMember" resultType="java.lang.Integer">
+        SELECT 1 FROM coursework_group_member WHERE group_id = #{groupId} AND user_id = #{user}
+    </select>
+
+    <update id="updateLeader">
+        UPDATE coursework_group SET leader_user_id = #{user} WHERE id = #{groupId}
+    </update>
+
+    <select id="findMembers" resultType="com.sentiexception.assignment.domain.vo.MemberVO">
+        SELECT m.user_id AS userId, COALESCE(s.name, u.stid) AS name FROM coursework_group_member m
+        JOIN `user` u ON u.id = m.user_id LEFT JOIN student s ON s.user_id = m.user_id
+        WHERE m.group_id = #{group.id} ORDER BY m.user_id
+    </select>
+
+    <select id="taskProgress" resultType="com.sentiexception.assignment.domain.query.TaskProgressRow">
+        SELECT COUNT(*) AS totalTasks, COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) AS completedTasks
+        FROM coursework_group_task WHERE group_id = #{group.id}
+    </select>
+
+</mapper>

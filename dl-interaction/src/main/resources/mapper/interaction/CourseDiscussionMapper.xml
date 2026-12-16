@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.interaction.mapper.CourseDiscussionMapper">
+
+    <sql id="questionScope">
+        <include refid="QUESTION_SCOPE"/>
+        <choose>
+            <when test="status != null and status.name() == 'PENDING'">AND q.replied_at_ms IS NULL</when>
+            <when test="status != null and status.name() == 'ANSWERED'">AND q.replied_at_ms IS NOT NULL</when>
+        </choose>
+    </sql>
+
+    <sql id="QUESTION_COLUMNS">
+        q.id, q.title, q.description, q.reply, q.replied_by AS repliedBy, q.user_id AS userId,
+        COALESCE(s.name, u.stid) AS authorName, q.created_at_ms AS createdAtMs, q.replied_at_ms AS repliedAtMs
+    </sql>
+
+    <sql id="QUESTION_SCOPE">
+        FROM interaction_question q JOIN `user` u ON u.id = q.user_id LEFT JOIN student s ON s.user_id = q.user_id
+        WHERE q.offering_id = #{offeringId}
+    </sql>
+
+    <insert id="insertQuestionWithKey" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO interaction_question (offering_id, user_id, title, description, created_at_ms)
+        VALUES (#{offeringId}, #{actor.userId}, #{title}, #{description}, #{now})
+    </insert>
+
+    <update id="reply">
+        UPDATE interaction_question SET reply = #{text}, replied_by = #{actor.userId}, replied_at_ms = #{now} WHERE id = #{questionId}
+    </update>
+
+    <select id="findFaqs" resultType="com.sentiexception.interaction.domain.vo.FaqVO">
+        SELECT id, title, answer, sort_order AS sortOrder FROM interaction_faq
+        WHERE offering_id = #{offeringId} ORDER BY sort_order, id
+    </select>
+
+    <insert id="insertFaqWithKey" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
+        INSERT INTO interaction_faq (offering_id, title, answer, sort_order)
+        VALUES (#{offeringId}, #{title}, #{answer}, #{order})
+    </insert>
+
+    <update id="updateFaq">
+        UPDATE interaction_faq SET title = #{title}, answer = #{answer}, sort_order = #{order}
+        WHERE id = #{faqId} AND offering_id = #{offeringId}
+    </update>
+
+    <select id="findFaq" resultType="java.lang.Long">
+        SELECT id FROM interaction_faq WHERE id = #{faqId} AND offering_id = #{offeringId}
+    </select>
+
+    <select id="findQuestion" resultType="com.sentiexception.interaction.domain.query.QuestionRow">
+        SELECT
+        <include refid="QUESTION_COLUMNS"/>
+        <include refid="QUESTION_SCOPE"/>
+        AND q.id = #{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+
+    <select id="countQuestions" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="questionScope"/>
+    </select>
+
+    <select id="findQuestions" resultType="com.sentiexception.interaction.domain.query.QuestionRow">
+        SELECT
+        <include refid="QUESTION_COLUMNS"/>
+        <include refid="questionScope"/>
+        ORDER BY q.id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+</mapper>

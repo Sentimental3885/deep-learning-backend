@@ -4,6 +4,8 @@ import com.sentiexception.academic.service.OfferingAccessService;
 import com.sentiexception.assignment.domain.dto.AssignmentSaveDTO;
 import com.sentiexception.assignment.domain.enums.AssignmentType;
 import com.sentiexception.assignment.domain.po.AssignmentPO;
+import com.sentiexception.assignment.domain.query.AssignmentDetailRow;
+import com.sentiexception.assignment.domain.query.AssignmentRow;
 import com.sentiexception.assignment.domain.vo.AssignmentVO;
 import com.sentiexception.assignment.mapper.AssignmentMapper;
 import com.sentiexception.common.auth.Role;
@@ -29,14 +31,14 @@ public class AssignmentService {
         String kind = type == null ? null : type.name();
         boolean student = actor.role() == Role.STUDENT;
         long total = mapper.countAssignments(offeringId, student, kind);
-        var items = mapper.findAssignments(student, actor, offeringId, kind, size, offset);
+        var items = mapper.findAssignments(student, actor, offeringId, kind, size, offset).stream().map(AssignmentDetailRow::view).toList();
         return new Page<>(items, total, page, size);
     }
 
     public AssignmentVO get(long offeringId, long assignmentId) {
         var actor = CurrentUser.require();
         access.requireMember(actor, offeringId);
-        return mapper.findAssignment(actor, offeringId, assignmentId)
+        return mapper.findAssignment(actor, offeringId, assignmentId).map(AssignmentDetailRow::view)
                 .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
     }
 
@@ -44,7 +46,18 @@ public class AssignmentService {
     public AssignmentVO create(long offeringId, AssignmentSaveDTO input) {
         access.requireManager(CurrentUser.require(), offeringId, true);
         validate(input);
-        long generatedId = mapper.insertAssignment(offeringId, input);
+        var entity = AssignmentPO.builder()
+                .offeringId(offeringId)
+                .type(input.type().name())
+                .title(input.title().strip())
+                .requirements(input.requirements())
+                .submissionInstructions(input.submissionInstructions())
+                .gradingInstructions(input.gradingInstructions())
+                .dueAtMs(input.dueAt().toEpochMilli())
+                .maxScore(input.maxScore())
+                .build();
+        mapper.insert(entity);
+        long generatedId = entity.getId();
         return get(offeringId, generatedId);
     }
 
@@ -77,7 +90,7 @@ public class AssignmentService {
         return get(offeringId, assignmentId);
     }
 
-    AssignmentPO require(long offeringId, long id, boolean published, boolean lock) {
+    AssignmentRow require(long offeringId, long id, boolean published, boolean lock) {
         return mapper.findById(lock, id, offeringId, published)
                 .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
     }

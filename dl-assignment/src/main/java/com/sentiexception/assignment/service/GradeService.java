@@ -2,7 +2,7 @@ package com.sentiexception.assignment.service;
 
 import com.sentiexception.academic.service.OfferingAccessService;
 import com.sentiexception.assignment.domain.dto.GradeDTO;
-import com.sentiexception.assignment.domain.po.GradePO;
+import com.sentiexception.assignment.domain.query.GradeRow;
 import com.sentiexception.assignment.domain.vo.FeedbackVO;
 import com.sentiexception.assignment.mapper.GradeMapper;
 import com.sentiexception.common.exception.BizCode;
@@ -33,11 +33,15 @@ public class GradeService {
                 || !AssignmentService.scoreFits(input.score()) || AssignmentService.tooLong(input.comment())) {
             throw new BizException(BizCode.INVALID_REQUEST);
         }
-        GradePO old = grade(submissionId);
+        GradeRow old = grade(submissionId);
         if (old != null && old.publishedAtMs() != null) {
             throw new BizException(BizCode.BUSINESS_CONFLICT, "已发布的评分不可编辑");
         }
-        mapper.saveGrade(old, submissionId, input);
+        if (old == null) {
+            mapper.insertGrade(submissionId, input);
+        } else {
+            mapper.updateGrade(submissionId, input);
+        }
         return new FeedbackVO(submissionId, input.score(), assignment.maxScore(), input.comment(), null);
     }
 
@@ -46,7 +50,7 @@ public class GradeService {
         access.requireManager(CurrentUser.require(), offeringId, true);
         var assignment = assignments.require(offeringId, assignmentId, true, true);
         var submission = submissions.requireSubmission(assignmentId, submissionId);
-        GradePO grade = grade(submissionId);
+        GradeRow grade = grade(submissionId);
         if (grade == null) {
             throw new BizException(BizCode.BUSINESS_CONFLICT, "请先保存评分草稿");
         }
@@ -72,13 +76,13 @@ public class GradeService {
             return null;
         }
         long id = submission.get().id();
-        GradePO grade = grade(id);
+        GradeRow grade = grade(id);
         return grade == null || grade.publishedAtMs() == null ? null
                 : new FeedbackVO(id, grade.score(), assignment.maxScore(), grade.comment(),
                         Instant.ofEpochMilli(grade.publishedAtMs()));
     }
 
-    private GradePO grade(long id) {
+    private GradeRow grade(long id) {
         return mapper.findGrade(id).orElse(null);
     }
 }

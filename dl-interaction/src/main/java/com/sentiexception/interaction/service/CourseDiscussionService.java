@@ -36,7 +36,7 @@ public class CourseDiscussionService {
     public QuestionVO createQuestion(long offeringId, QuestionDTO input) {
         var actor = CurrentUser.require();
         access.requireMember(actor, offeringId);
-        long id = mapper.insertQuestion(offeringId, actor, requireText(input.title(), 128), requireText(input.description(), 8000));
+        long id = mapper.insertQuestion(offeringId, actor, requireText(input.title(), 128), requireText(input.description(), 8000), System.currentTimeMillis());
         return question(offeringId, id, false).view();
     }
 
@@ -82,10 +82,9 @@ public class CourseDiscussionService {
         String title = requireText(input.title(), 128);
         String answer = requireText(input.answer(), 8000);
         int order = input.sortOrder() == null ? 0 : input.sortOrder();
-        long result = mapper.saveFaq(faqId, offeringId, title, answer, order);
         if (faqId == null) {
-            faqId = result;
-        } else if (result == 0) {
+            faqId = mapper.insertFaq(offeringId, title, answer, order);
+        } else if (mapper.updateFaq(faqId, offeringId, title, answer, order) == 0) {
             mapper.findFaq(faqId, offeringId)
                     .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
         }

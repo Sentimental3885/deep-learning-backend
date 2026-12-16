@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.academic.mapper.CourseMapper">
+
+    <sql id="COURSE_COLUMNS">
+        id, code, name, description
+    </sql>
+
+    <sql id="COURSES_SCOPE">
+        FROM academic_course WHERE school_id = #{school} AND (name LIKE #{match} OR code LIKE #{match})
+    </sql>
+
+    <select id="findCourses" resultType="com.sentiexception.academic.domain.vo.CourseVO">
+        SELECT
+        <include refid="COURSE_COLUMNS"/>
+        <include refid="COURSES_SCOPE"/>
+        ORDER BY id DESC
+    </select>
+
+    <update id="updateCourse">
+        UPDATE academic_course SET code = #{code}, name = #{name}, description = #{description}
+        WHERE id = #{id} AND school_id = #{schoolId}
+    </update>
+
+</mapper>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.academic.mapper.TermMapper">
+
+    <sql id="TERM_COLUMNS">
+        id, name, start_date AS startDate, end_date AS endDate, is_current AS `current`
+    </sql>
+
+    <select id="findTerms" resultType="com.sentiexception.academic.domain.vo.TermVO">
+        SELECT
+        <include refid="TERM_COLUMNS"/>
+        FROM academic_term WHERE school_id = #{schoolId} ORDER BY start_date DESC, id DESC
+    </select>
+
+    <select id="lockSchool" resultType="java.lang.Long">
+        SELECT id FROM school WHERE id = #{school} FOR UPDATE
+    </select>
+
+    <update id="clearCurrentTerm">
+        UPDATE academic_term SET is_current = FALSE WHERE school_id = #{school} AND is_current = TRUE
+    </update>
+
+    <update id="updateTerm">
+        UPDATE academic_term SET name = #{name}, start_date = #{input.startDate}, end_date = #{input.endDate}, is_current = #{input.current}
+        WHERE id = #{id} AND school_id = #{school}
+    </update>
+
+</mapper>

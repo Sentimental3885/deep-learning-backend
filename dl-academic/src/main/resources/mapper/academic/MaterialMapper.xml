@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.academic.mapper.MaterialMapper">
+
+    <sql id="COLUMNS">
+        id, offering_id AS offeringId, type, title, description, teaching_week AS teachingWeek,
+        question_count AS questionCount, knowledge_points AS knowledgePointsJson, published
+    </sql>
+
+    <sql id="MATERIALS_SCOPE">
+        FROM academic_material WHERE offering_id = #{offeringId}
+        AND (#{name} IS NULL OR type = #{name}) AND (#{manager} OR published = TRUE)
+    </sql>
+
+    <update id="updateVisibility">
+        UPDATE academic_material SET published = #{input.published} WHERE id = #{materialId} AND offering_id = #{offeringId}
+    </update>
+
+    <select id="findDownloadOffering" resultType="java.lang.Long">
+        <bind name="managerValue" value="actor.role.name() != 'STUDENT'"/>
+        SELECT m.offering_id FROM academic_material m JOIN academic_material_file f ON f.material_id = m.id
+        WHERE m.id = #{contextId} AND f.upload_id = #{uploadId} AND (#{managerValue} OR m.published = TRUE)
+    </select>
+
+    <update id="updateMaterial">
+        UPDATE academic_material SET type = #{input.type}, title = #{title}, description = #{input.description},
+               teaching_week = #{input.teachingWeek}, question_count = #{input.questionCount}, knowledge_points = #{pointsJson}
+        WHERE id = #{id} AND offering_id = #{offeringId}
+    </update>
+
+    <delete id="deleteAttachments">
+        DELETE FROM academic_material_file WHERE material_id = #{id}
+    </delete>
+
+    <insert id="insertAttachment">
+        INSERT INTO academic_material_file (material_id, upload_id, position) VALUES (#{id}, #{uploadId}, #{position})
+    </insert>
+
+    <select id="findAttachmentIds" resultType="java.lang.Long">
+        SELECT upload_id FROM academic_material_file WHERE material_id = #{id} ORDER BY position
+    </select>
+
+    <select id="findMaterial" resultType="com.sentiexception.academic.domain.query.MaterialRow">
+        SELECT
+        <include refid="COLUMNS"/>
+        FROM academic_material WHERE id = #{id} AND offering_id = #{offeringId} AND (NOT #{publishedOnly} OR published = TRUE)
+    </select>
+
+    <select id="countMaterials" resultType="java.lang.Long">
+        <bind name="manager" value="actor.role.name() != 'STUDENT'"/>
+        SELECT COUNT(*)
+        <include refid="MATERIALS_SCOPE"/>
+    </select>
+
+    <select id="findMaterials" resultType="com.sentiexception.academic.domain.query.MaterialRow">
+        <bind name="manager" value="actor.role.name() != 'STUDENT'"/>
+        SELECT
+        <include refid="COLUMNS"/>
+        <include refid="MATERIALS_SCOPE"/>
+        ORDER BY teaching_week, id LIMIT #{size} OFFSET #{offset}
+    </select>
+
+</mapper>

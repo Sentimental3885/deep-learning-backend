@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.academic.mapper.EnrollmentMapper">
+
+    <sql id="offeringScope">
+        FROM
+        <choose>
+            <when test="student">academic_enrollment</when>
+            <otherwise>academic_offering_teacher</otherwise>
+        </choose>
+        r JOIN academic_offering o ON o.id = r.offering_id JOIN academic_term t ON t.id = o.term_id
+        WHERE r.user_id = #{actor.userId} AND t.school_id = #{actor.schoolId} AND (#{termId} IS NULL OR o.term_id = #{termId})
+    </sql>
+
+    <sql id="STUDENTS_SCOPE">
+        FROM academic_enrollment e JOIN student s ON e.user_id = s.user_id
+        JOIN `user` u ON u.id = e.user_id WHERE e.offering_id = #{offeringId} AND (s.name LIKE #{match} OR u.stid LIKE #{match})
+    </sql>
+
+    <select id="findJoinCode" resultType="java.lang.String">
+        SELECT join_code FROM academic_offering WHERE id = #{offeringId}
+    </select>
+
+    <update id="updateJoinCode">
+        UPDATE academic_offering SET join_code = #{code}, join_code_enabled = #{input.enabled},
+               join_code_expires_ms = #{expiry} WHERE id = #{offeringId}
+    </update>
+
+    <select id="findJoinTarget" resultType="com.sentiexception.academic.domain.query.JoinTarget">
+        SELECT o.id, o.term_id AS termId, o.join_code_enabled AS enabled, o.join_code_expires_ms AS expiresMs
+        FROM academic_offering o JOIN academic_term t ON t.id = o.term_id
+        WHERE o.join_code = #{code} AND t.school_id = #{actor.schoolId} FOR UPDATE
+    </select>
+
+    <select id="findEnrollment" resultType="java.lang.Long">
+        SELECT enrolled_at_ms FROM academic_enrollment WHERE offering_id = #{offering.id} AND user_id = #{actor.userId}
+    </select>
+
+    <insert id="enroll">
+        INSERT INTO academic_enrollment (offering_id, user_id, enrolled_at_ms) VALUES (#{offering.id}, #{actor.userId}, #{now})
+    </insert>
+
+    <select id="countStudents" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="STUDENTS_SCOPE"/>
+    </select>
+
+    <select id="findStudents" resultType="com.sentiexception.academic.domain.vo.EnrolledStudentVO">
+        SELECT e.user_id AS userId, u.stid, s.name
+        <include refid="STUDENTS_SCOPE"/>
+        ORDER BY e.user_id LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countMyOfferings" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="offeringScope"/>
+    </select>
+
+    <select id="findMyOfferingIds" resultType="java.lang.Long">
+        SELECT o.id
+        <include refid="offeringScope"/>
+        ORDER BY t.start_date DESC, o.id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+</mapper>

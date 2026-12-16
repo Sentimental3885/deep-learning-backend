@@ -12,12 +12,12 @@
     <artifactId>dl-ai</artifactId>
     <dependencies>
         <dependency>
-            <groupId>com.sentiexception</groupId>
-            <artifactId>dl-framework</artifactId>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-jdbc</artifactId>
+            <groupId>com.sentiexception</groupId>
+            <artifactId>dl-framework</artifactId>
         </dependency>
         <dependency>
             <groupId>tools.jackson.core</groupId>

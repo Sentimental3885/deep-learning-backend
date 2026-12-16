@@ -6,6 +6,8 @@ import com.sentiexception.common.result.Page;
 import com.sentiexception.framework.auth.CurrentUser;
 import com.sentiexception.learning.domain.dto.TodoChangeDTO;
 import com.sentiexception.learning.domain.dto.TodoDTO;
+import com.sentiexception.learning.domain.po.TodoPO;
+import com.sentiexception.learning.domain.query.TodoRow;
 import com.sentiexception.learning.domain.vo.TodoChangeVO;
 import com.sentiexception.learning.domain.vo.TodoPageVO;
 import com.sentiexception.learning.domain.vo.TodoVO;
@@ -30,7 +32,7 @@ public class TodoService {
     }
 
     public List<TodoVO> items(long user, long offset, int size) {
-        return mapper.findTodos(user, size, offset);
+        return mapper.findTodos(user, size, offset).stream().map(TodoRow::view).toList();
     }
 
     public long incomplete(long user) {
@@ -41,7 +43,13 @@ public class TodoService {
         long user = CurrentUser.require().userId();
         String content = LearningPlanService.checkedText(request.content(), 512);
         long now = System.currentTimeMillis();
-        long id = mapper.insertTodo(user, content, now);
+        var entity = TodoPO.builder()
+                .userId(user)
+                .content(content)
+                .createdAtMs(now)
+                .build();
+        mapper.insert(entity);
+        long id = entity.getId();
         return new TodoVO(id, content, false, Instant.ofEpochMilli(now));
     }
 
@@ -52,7 +60,7 @@ public class TodoService {
         }
         long user = CurrentUser.require().userId();
         mapper.updateTodo(id, user, request.completed());
-        var todo = mapper.findTodo(user, id).orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
+        var todo = mapper.findTodo(user, id).map(TodoRow::view).orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
         return new TodoChangeVO(todo, incomplete(user));
     }
 }

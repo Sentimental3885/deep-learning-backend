@@ -6,6 +6,8 @@ import com.sentiexception.common.result.Page;
 import com.sentiexception.framework.auth.CurrentUser;
 import com.sentiexception.interaction.domain.dto.CategoryDTO;
 import com.sentiexception.interaction.domain.dto.PostDTO;
+import com.sentiexception.interaction.domain.query.PostRow;
+import com.sentiexception.interaction.domain.query.PostSummaryRow;
 import com.sentiexception.interaction.domain.vo.CategoryVO;
 import com.sentiexception.interaction.domain.vo.PostSummaryVO;
 import com.sentiexception.interaction.domain.vo.PostVO;
@@ -38,7 +40,7 @@ public class ForumService {
         long offset = Page.offset(page, size);
         long school = CurrentUser.require().schoolId();
         long total = mapper.countPosts(school, categoryId);
-        var posts = mapper.findPosts(school, categoryId, size, offset);
+        var posts = mapper.findPosts(school, categoryId, size, offset).stream().map(PostSummaryRow::view).toList();
         return new Page<>(posts, total, page, size);
     }
 
@@ -46,12 +48,12 @@ public class ForumService {
         var actor = CurrentUser.require();
         mapper.findCategory(input, actor)
                 .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
-        long id = mapper.insertPost(input, actor, CourseDiscussionService.requireText(input.title(), 128), CourseDiscussionService.requireText(input.content(), 50000));
+        long id = mapper.insertPost(input, actor, CourseDiscussionService.requireText(input.title(), 128), CourseDiscussionService.requireText(input.content(), 50000), System.currentTimeMillis());
         return get(id);
     }
 
     public PostVO get(long postId) {
-        return mapper.findPost(postId, CurrentUser.require().schoolId())
+        return mapper.findPost(postId, CurrentUser.require().schoolId()).map(PostRow::view)
                 .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
     }
 }

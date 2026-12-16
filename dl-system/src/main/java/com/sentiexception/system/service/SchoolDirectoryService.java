@@ -51,23 +51,39 @@ public class SchoolDirectoryService {
         if ((role != null && (role < 0 || role > 3)) || (status != null && status != 0 && status != 1)) {
             throw new BizException(BizCode.INVALID_REQUEST);
         }
-        return mapper.accounts(schoolId, role, status, keyword, page, size);
+        Page.offset(page, size);
+        var result = mapper.accounts(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, size),
+                schoolId, role, status, "%" + keyword.strip() + "%");
+        return new Page<>(result.getRecords(), result.getTotal(), page, size);
     }
 
     public Page<MajorVO> majors(long schoolId, int page, int size) {
         requireSchool(schoolId);
-        return mapper.majors(schoolId, page, size);
+        Page.offset(page, size);
+        var result = mapper.majors(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, size),
+                schoolId);
+        return new Page<>(result.getRecords(), result.getTotal(), page, size);
     }
 
     public Page<SchoolClassVO> classes(long schoolId, Long majorId, int page, int size) {
         requireSchool(schoolId);
-        return mapper.classes(schoolId, majorId, page, size);
+        Page.offset(page, size);
+        var result = mapper.classes(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, size),
+                schoolId, majorId);
+        return new Page<>(result.getRecords(), result.getTotal(), page, size);
     }
 
     private MajorVO saveMajor(long schoolId, Long id, MajorDTO input) {
         requireSchool(schoolId);
         String name = name(input.name(), 128);
-        long savedId = write(() -> mapper.saveMajor(schoolId, id, name));
+        long savedId = write(() -> {
+            if (id == null) {
+                return OptionalLong.of(mapper.insertMajor(schoolId, name));
+            }
+            int changed = mapper.updateMajor(schoolId, id, name);
+            return changed > 0 || mapper.majorExists(schoolId, id)
+                    ? OptionalLong.of(id) : OptionalLong.empty();
+        });
         return new MajorVO(savedId, name);
     }
 
@@ -80,7 +96,14 @@ public class SchoolDirectoryService {
         if (!mapper.majorExists(schoolId, input.majorId())) {
             throw new BizException(BizCode.RESOURCE_NOT_FOUND);
         }
-        long savedId = write(() -> mapper.saveClass(schoolId, id, input, name));
+        long savedId = write(() -> {
+            if (id == null) {
+                return OptionalLong.of(mapper.insertClass(schoolId, input, name));
+            }
+            int changed = mapper.updateClass(schoolId, id, input, name);
+            return changed > 0 || mapper.classExists(schoolId, id)
+                    ? OptionalLong.of(id) : OptionalLong.empty();
+        });
         return new SchoolClassVO(savedId, input.majorId(), name, input.enrollmentYear());
     }
 

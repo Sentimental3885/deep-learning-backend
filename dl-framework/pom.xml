@@ -12,11 +12,6 @@
 
     <dependencies>
         <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-jdbc</artifactId>
-            <optional>true</optional>
-        </dependency>
-        <dependency>
             <groupId>com.sentiexception</groupId>
             <artifactId>dl-common</artifactId>
         </dependency>

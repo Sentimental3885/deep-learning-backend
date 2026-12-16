@@ -1,13 +1,13 @@
 package com.sentiexception.academic.service;
 
 import com.sentiexception.academic.domain.dto.CourseDTO;
+import com.sentiexception.academic.domain.po.CoursePO;
 import com.sentiexception.academic.domain.vo.CourseVO;
 import com.sentiexception.academic.mapper.CourseMapper;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.common.result.Page;
 import com.sentiexception.framework.auth.CurrentUser;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -19,12 +19,12 @@ public class CourseService {
     private final OfferingService offerings;
 
     public Page<CourseVO> courses(String keyword, int page, int size) {
-        long offset = Page.offset(page, size);
+        Page.offset(page, size);
         long school = CurrentUser.require().schoolId();
         String match = "%" + keyword.strip() + "%";
-        long count = mapper.countCourses(school, match);
-        List<CourseVO> items = mapper.findCourses(school, match, size, offset);
-        return new Page<>(items, count, page, size);
+        var result = mapper.findCourses(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, size),
+                school, match);
+        return new Page<>(result.getRecords(), result.getTotal(), page, size);
     }
 
     public CourseVO createCourse(CourseDTO input) {
@@ -43,10 +43,21 @@ public class CourseService {
             throw new BizException(BizCode.INVALID_REQUEST);
         }
         if (id != null) {
-            offerings.requireReference("academic_course", id);
+            offerings.requireCourse(id);
         }
         try {
-            id = mapper.saveCourse(id, code, name, description, CurrentUser.require().schoolId());
+            if (id == null) {
+                var entity = CoursePO.builder()
+                        .code(code)
+                        .name(name)
+                        .description(description)
+                        .schoolId(CurrentUser.require().schoolId())
+                        .build();
+                mapper.insert(entity);
+                id = entity.getId();
+            } else {
+                mapper.updateCourse(id, code, name, description, CurrentUser.require().schoolId());
+            }
         } catch (DuplicateKeyException duplicate) {
             throw new BizException(BizCode.BUSINESS_CONFLICT, "课程编号已存在");
         }

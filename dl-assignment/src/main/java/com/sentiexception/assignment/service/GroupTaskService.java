@@ -4,7 +4,8 @@ import com.sentiexception.assignment.domain.dto.TaskAssigneeDTO;
 import com.sentiexception.assignment.domain.dto.TaskDTO;
 import com.sentiexception.assignment.domain.dto.TaskStatusDTO;
 import com.sentiexception.assignment.domain.enums.GroupTaskStatus;
-import com.sentiexception.assignment.domain.po.CourseworkGroupPO;
+import com.sentiexception.assignment.domain.po.GroupTaskPO;
+import com.sentiexception.assignment.domain.query.CourseworkGroupRow;
 import com.sentiexception.assignment.domain.vo.TaskVO;
 import com.sentiexception.assignment.mapper.GroupTaskMapper;
 import com.sentiexception.common.auth.Role;
@@ -31,13 +32,19 @@ public class GroupTaskService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskVO createTask(long offeringId, long assignmentId, long groupId, TaskDTO input) {
         var actor = CurrentUser.require();
-        CourseworkGroupPO group = groups.workspace(offeringId, assignmentId, groupId, true, true);
+        CourseworkGroupRow group = groups.workspace(offeringId, assignmentId, groupId, true, true);
         if (actor.role() == Role.STUDENT) {
             GroupCourseworkService.requireLeader(group, actor.userId());
         }
         groups.requireMember(groupId, input.assigneeUserId());
         String title = GroupCourseworkService.checkedTitle(input.title());
-        long id = mapper.insertTask(groupId, title, input);
+        var entity = GroupTaskPO.builder()
+                .groupId(groupId)
+                .title(title)
+                .assigneeUserId(input.assigneeUserId())
+                .build();
+        mapper.insert(entity);
+        long id = entity.getId();
         return new TaskVO(id, title, input.assigneeUserId(), GroupTaskStatus.PENDING);
     }
 

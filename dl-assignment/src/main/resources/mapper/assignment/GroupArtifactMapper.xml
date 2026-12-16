@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.assignment.mapper.GroupArtifactMapper">
+
+    <sql id="ARTIFACTS_SCOPE">
+        FROM coursework_group_artifact WHERE group_id = #{groupId}
+    </sql>
+
+    <select id="countArtifacts" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="ARTIFACTS_SCOPE"/>
+    </select>
+
+    <select id="findArtifacts" resultType="com.sentiexception.assignment.domain.query.ArtifactRow">
+        SELECT id, task_id AS taskId, uploader_user_id AS uploaderUserId, upload_id AS uploadId, created_at_ms AS createdAtMs
+        <include refid="ARTIFACTS_SCOPE"/>
+        ORDER BY id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+</mapper>

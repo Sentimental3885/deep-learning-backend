@@ -3,8 +3,9 @@ package com.sentiexception.assignment.service;
 import com.sentiexception.academic.service.OfferingAccessService;
 import com.sentiexception.assignment.domain.dto.SubmissionDTO;
 import com.sentiexception.assignment.domain.enums.AssignmentType;
-import com.sentiexception.assignment.domain.po.AssignmentPO;
-import com.sentiexception.assignment.domain.po.GradePO;
+import com.sentiexception.assignment.domain.po.SubmissionPO;
+import com.sentiexception.assignment.domain.query.AssignmentRow;
+import com.sentiexception.assignment.domain.query.GradeRow;
 import com.sentiexception.assignment.domain.query.SubmissionRow;
 import com.sentiexception.assignment.domain.vo.GradeDetailsVO;
 import com.sentiexception.assignment.domain.vo.SubmissionVO;
@@ -72,7 +73,7 @@ public class SubmissionService {
                 input.description(), uploads, Set.of());
     }
 
-    public SubmissionVO save(long userId, AssignmentPO assignment, Long groupId, UUID clientRequestId,
+    public SubmissionVO save(long userId, AssignmentRow assignment, Long groupId, UUID clientRequestId,
                              String content, List<Long> uploads, Set<Long> sharedUploads) {
         String description = content == null ? "" : content.strip();
         if (clientRequestId == null || uploads.size() > 3 || AssignmentService.tooLong(description)
@@ -96,9 +97,18 @@ public class SubmissionService {
         }
         files.bind(userId, uploads, sharedUploads, this::validateAttachment);
         sharedUploads.forEach(id -> validateAttachment(files.attachment(id)));
-        long id = mapper.insertSubmission(assignmentId, userId, groupId, requestId, description, now);
+        var entity = SubmissionPO.builder()
+                .assignmentId(assignmentId)
+                .userId(userId)
+                .groupId(groupId)
+                .clientRequestId(requestId)
+                .description(description)
+                .submittedAtMs(now)
+                .build();
+        mapper.insert(entity);
+        long id = entity.getId();
         for (int position = 0; position < uploads.size(); position++) {
-            mapper.insertAttachment(id, uploads, position);
+            mapper.insertAttachment(id, uploads.get(position), position);
         }
         return view(new SubmissionRow(id, assignmentId, userId, groupId, requestId, description, now), false);
     }
@@ -136,7 +146,7 @@ public class SubmissionService {
     }
 
     public SubmissionVO view(SubmissionRow row, boolean forTeacher) {
-        GradePO grade = forTeacher ? grades.findGrade(row.id()).orElse(null) : null;
+        GradeRow grade = forTeacher ? grades.findGrade(row.id()).orElse(null) : null;
         String gradeStatus = grade == null ? "UNSCORED" : grade.publishedAtMs() == null ? "DRAFT" : "PUBLISHED";
         var attachments = attachmentIds(row.id()).stream().map(files::attachment).toList();
         return new SubmissionVO(row.id(), row.assignmentId(), row.userId(), row.groupId(), row.description(), attachments,

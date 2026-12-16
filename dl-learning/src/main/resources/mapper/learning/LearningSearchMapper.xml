@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.learning.mapper.LearningSearchMapper">
+
+    <sql id="searchScope">
+        FROM (
+            <if test="type == null or type.name() == 'COURSE'"><include refid="COURSES"/></if>
+            <if test="type == null">UNION ALL</if>
+            <if test="type == null or type.name() == 'ASSIGNMENT'"><include refid="ASSIGNMENTS"/></if>
+        ) hits
+    </sql>
+
+    <sql id="ENROLLED">
+        FROM academic_enrollment e JOIN academic_offering o ON o.id = e.offering_id
+        JOIN academic_term t ON t.id = o.term_id AND t.school_id = #{actor.schoolId}
+    </sql>
+
+    <sql id="COURSES">
+        SELECT 'COURSE' AS type, o.id AS id, c.name AS title, o.id AS offeringId, NULL AS assignmentId
+        <include refid="ENROLLED"/>
+        JOIN academic_course c ON c.id = o.course_id
+        WHERE e.user_id = #{actor.userId} AND (c.name LIKE #{keyword} ESCAPE '!' OR c.code LIKE #{keyword} ESCAPE '!')
+    </sql>
+
+    <sql id="ASSIGNMENTS">
+        SELECT 'ASSIGNMENT' AS type, a.id AS id, a.title, o.id AS offeringId, a.id AS assignmentId
+        <include refid="ENROLLED"/>
+        JOIN coursework_assignment a ON a.offering_id = o.id
+        WHERE e.user_id = #{actor.userId} AND a.published_at_ms IS NOT NULL AND a.title LIKE #{keyword} ESCAPE '!'
+    </sql>
+
+    <select id="countHits" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="searchScope"/>
+    </select>
+
+    <select id="findHits" resultType="com.sentiexception.learning.domain.vo.SearchHitVO">
+        SELECT type, id, title, offeringId, assignmentId
+        <include refid="searchScope"/>
+        ORDER BY type, id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+</mapper>

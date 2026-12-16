@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.assignment.mapper.GroupTaskMapper">
+
+    <select id="findTasks" resultType="com.sentiexception.assignment.domain.vo.TaskVO">
+        SELECT id, title, assignee_user_id AS assigneeUserId, status FROM coursework_group_task
+        WHERE group_id = #{groupId} ORDER BY id
+    </select>
+
+    <update id="assignTask">
+        UPDATE coursework_group_task SET assignee_user_id = #{input.assigneeUserId}, status = 'PENDING' WHERE id = #{taskId}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE coursework_group_task SET status = #{input.status} WHERE id = #{taskId}
+    </update>
+
+    <select id="findTask" resultType="com.sentiexception.assignment.domain.vo.TaskVO">
+        SELECT id, title, assignee_user_id AS assigneeUserId, status FROM coursework_group_task
+        WHERE id = #{taskId} AND group_id = #{groupId}
+    </select>
+
+</mapper>

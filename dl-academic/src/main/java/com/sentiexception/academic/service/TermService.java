@@ -1,6 +1,7 @@
 package com.sentiexception.academic.service;
 
 import com.sentiexception.academic.domain.dto.TermDTO;
+import com.sentiexception.academic.domain.po.TermPO;
 import com.sentiexception.academic.domain.vo.TermVO;
 import com.sentiexception.academic.mapper.TermMapper;
 import com.sentiexception.common.exception.BizCode;
@@ -41,13 +42,25 @@ public class TermService {
         long school = CurrentUser.require().schoolId();
         mapper.lockSchool(school).orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
         if (id != null) {
-            offerings.requireReference("academic_term", id);
+            offerings.requireTerm(id);
         }
         if (input.current()) {
             mapper.clearCurrentTerm(school);
         }
         try {
-            id = mapper.saveTerm(id, name, input, school);
+            if (id == null) {
+                var entity = TermPO.builder()
+                        .name(name)
+                        .startDate(input.startDate())
+                        .endDate(input.endDate())
+                        .isCurrent(input.current())
+                        .schoolId(school)
+                        .build();
+                mapper.insert(entity);
+                id = entity.getId();
+            } else {
+                mapper.updateTerm(id, name, input, school);
+            }
         } catch (DuplicateKeyException duplicate) {
             throw new BizException(BizCode.BUSINESS_CONFLICT, "学期名称已存在");
         }

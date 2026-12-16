@@ -17,8 +17,10 @@ public class OfferingAccessService {
     public OfferingVO requireMember(LoginPrincipal actor, long offeringId) {
         OfferingVO offering = requireSchool(actor, offeringId, false);
         switch (actor.role()) {
-            case STUDENT -> requireRelation("academic_enrollment", offeringId, actor.userId());
-            case TEACHER -> requireRelation("academic_offering_teacher", offeringId, actor.userId());
+            case STUDENT -> mapper.findEnrollment(offeringId, actor.userId())
+                    .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
+            case TEACHER -> mapper.findTeacher(offeringId, actor.userId())
+                    .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
             case SCHOOL_ADMIN, SUPER_ADMIN -> { }
         }
         return offering;
@@ -37,7 +39,8 @@ public class OfferingAccessService {
         }
         OfferingVO offering = requireSchool(actor, offeringId, lock);
         if (actor.role() == Role.TEACHER) {
-            requireRelation("academic_offering_teacher", offeringId, actor.userId());
+            mapper.findTeacher(offeringId, actor.userId())
+                    .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
         }
         return offering;
     }
@@ -45,11 +48,5 @@ public class OfferingAccessService {
     public OfferingVO requireSchool(LoginPrincipal actor, long offeringId, boolean lock) {
         return mapper.findOffering(lock, offeringId, actor)
                 .orElseThrow(() -> new BizException(BizCode.RESOURCE_NOT_FOUND));
-    }
-
-    private void requireRelation(String relation, long offeringId, long userId) {
-        if (mapper.findRelation(relation, offeringId, userId).isEmpty()) {
-            throw new BizException(BizCode.RESOURCE_NOT_FOUND);
-        }
     }
 }

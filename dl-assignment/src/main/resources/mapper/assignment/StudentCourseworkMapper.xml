@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.assignment.mapper.StudentCourseworkMapper">
+
+    <sql id="AVAILABLE">
+        FROM coursework_assignment a
+        JOIN academic_enrollment e ON e.offering_id = a.offering_id AND e.user_id = #{actor.userId}
+        JOIN academic_offering o ON o.id = a.offering_id
+        JOIN academic_term t ON t.id = o.term_id AND t.school_id = #{actor.schoolId}
+        JOIN academic_course c ON c.id = o.course_id
+        LEFT JOIN coursework_group_member m ON m.assignment_id = a.id AND m.user_id = e.user_id
+        LEFT JOIN coursework_submission s ON s.assignment_id = a.id
+            AND ((a.type = 'INDIVIDUAL' AND s.user_id = e.user_id) OR s.group_id = m.group_id)
+        LEFT JOIN coursework_grade g ON g.submission_id = s.id AND g.published_at_ms IS NOT NULL
+        WHERE a.published_at_ms IS NOT NULL
+    </sql>
+
+    <select id="pending" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="AVAILABLE"/>
+        AND a.offering_id = #{offeringId} AND s.id IS NULL
+    </select>
+
+    <select id="counts" resultType="com.sentiexception.assignment.domain.vo.CourseworkCountsVO">
+        <bind name="nowValue" value="now.toEpochMilli()"/>
+        <bind name="endValue" value="nearUntil.toEpochMilli()"/>
+        SELECT COUNT(CASE WHEN s.id IS NULL THEN 1 END) AS pendingSubmission,
+               COUNT(CASE WHEN s.id IS NULL AND a.due_at_ms >= #{nowValue} AND a.due_at_ms &lt; #{endValue} THEN 1 END) AS nearDeadline,
+               COUNT(g.submission_id) AS graded
+        <include refid="AVAILABLE"/>
+    </select>
+
+    <select id="deadlines" resultType="com.sentiexception.assignment.domain.query.AssignmentItemRow">
+        <bind name="startValue" value="start.toEpochMilli()"/>
+        <bind name="endValue" value="end.toEpochMilli()"/>
+        SELECT a.offering_id, a.id AS assignment_id, a.title, c.name AS course_name, a.due_at_ms, a.type, m.group_id,
+               s.id AS submission_id, g.submission_id AS graded_submission_id
+        <include refid="AVAILABLE"/>
+        AND a.due_at_ms >= #{startValue} AND a.due_at_ms &lt; #{endValue} AND (NOT #{unsubmittedOnly} OR s.id IS NULL)
+        ORDER BY a.due_at_ms, a.id
+    </select>
+
+    <select id="recentFeedback" resultType="com.sentiexception.assignment.domain.query.FeedbackItemRow">
+        SELECT a.offering_id, a.id AS assignment_id, a.title, c.name AS course_name, s.id AS submission_id,
+               g.score, a.max_score, g.comment, g.published_at_ms
+        <include refid="AVAILABLE"/>
+        AND g.submission_id IS NOT NULL ORDER BY g.published_at_ms DESC, s.id DESC LIMIT 10
+    </select>
+
+</mapper>

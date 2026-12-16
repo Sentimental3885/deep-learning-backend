@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.interaction.mapper.NotificationMapper">
+
+    <sql id="NOTIFICATIONS_SCOPE">
+        FROM interaction_notification WHERE user_id = #{userId} AND (NOT #{unreadOnly} OR read_at_ms IS NULL)
+    </sql>
+
+    <insert id="insertReplyNotification">
+        INSERT INTO interaction_notification (user_id, type, title, offering_id, question_id, created_at_ms)
+        VALUES (#{userId}, 'QUESTION_REPLIED', #{title}, #{offeringId}, #{questionId}, #{now})
+    </insert>
+
+    <insert id="insertGradeNotification">
+        INSERT INTO interaction_notification
+        (user_id, type, title, offering_id, assignment_id, submission_id, created_at_ms)
+        VALUES (#{userId}, 'GRADE_PUBLISHED', #{assignmentTitle}, #{offeringId}, #{assignmentId}, #{submissionId}, #{now})
+    </insert>
+
+    <select id="unreadCount" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM interaction_notification WHERE user_id = #{userId} AND read_at_ms IS NULL
+    </select>
+
+    <update id="markRead">
+        UPDATE interaction_notification SET read_at_ms = #{now} WHERE user_id = #{userId} AND id = #{notificationId}
+        AND read_at_ms IS NULL
+    </update>
+
+    <select id="findReadTime" resultType="java.lang.Long">
+        SELECT read_at_ms FROM interaction_notification WHERE user_id = #{userId} AND id = #{notificationId}
+    </select>
+
+    <update id="markAllRead">
+        UPDATE interaction_notification SET read_at_ms = #{now} WHERE user_id = #{userId} AND read_at_ms IS NULL
+    </update>
+
+    <select id="countNotifications" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="NOTIFICATIONS_SCOPE"/>
+    </select>
+
+    <select id="findNotifications" resultType="com.sentiexception.interaction.domain.query.NotificationRow">
+        SELECT id, type, title, offering_id, assignment_id, submission_id, question_id, created_at_ms, read_at_ms
+        <include refid="NOTIFICATIONS_SCOPE"/>
+        ORDER BY id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+</mapper>

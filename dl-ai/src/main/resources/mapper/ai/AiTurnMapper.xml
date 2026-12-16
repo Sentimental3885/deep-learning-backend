@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.ai.mapper.AiTurnMapper">
+
+    <sql id="TURN_COLUMNS">
+        id, client_request_id, question, answer, model, created_at_ms, updated_at_ms
+    </sql>
+
+    <select id="history" resultType="com.sentiexception.ai.domain.query.TurnRow">
+        SELECT
+        <include refid="TURN_COLUMNS"/>
+        , CASE WHEN status = 'PENDING' AND pending_until_ms &lt;= #{now} THEN 'FAILED' ELSE status END AS status
+        FROM ai_turn WHERE conversation_id = #{conversationId} AND id &lt; #{beforeId} ORDER BY id DESC LIMIT #{limit}
+    </select>
+
+    <select id="context" resultType="com.sentiexception.ai.domain.query.TurnRow">
+        SELECT
+        <include refid="TURN_COLUMNS"/>
+        , status FROM ai_turn WHERE conversation_id = #{conversationId} AND id &lt; #{beforeId} AND status = 'COMPLETED'
+        ORDER BY id DESC LIMIT #{limit}
+    </select>
+
+    <select id="findTurn" resultType="com.sentiexception.ai.domain.query.TurnRow">
+        SELECT
+        <include refid="TURN_COLUMNS"/>
+        , status FROM ai_turn WHERE conversation_id = #{conversationId} AND client_request_id = #{requestId}
+    </select>
+
+    <update id="expirePending">
+        UPDATE ai_turn SET status = 'FAILED', attempt_id = NULL, pending_until_ms = NULL, updated_at_ms = #{now}
+        WHERE conversation_id = #{conversationId} AND status = 'PENDING' AND pending_until_ms &lt;= #{now}
+    </update>
+
+    <select id="hasPending" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM ai_turn WHERE conversation_id = #{conversationId} AND status = 'PENDING' LIMIT 1)
+    </select>
+
+    <insert id="startTurn">
+        INSERT INTO ai_turn (conversation_id, client_request_id, question, status,
+                             attempt_id, pending_until_ms, created_at_ms, updated_at_ms)
+        VALUES (#{conversationId}, #{requestId}, #{question}, 'PENDING', #{attemptId}, #{deadline}, #{now}, #{now})
+    </insert>
+
+    <update id="retryTurn">
+        UPDATE ai_turn SET status = 'PENDING', attempt_id = #{attemptId}, pending_until_ms = #{deadline},
+                           updated_at_ms = #{now} WHERE id = #{turnId}
+    </update>
+
+    <update id="finishTurn">
+        <bind name="statusValue" value="answer == null ? 'FAILED' : 'COMPLETED'"/>
+        UPDATE ai_turn SET status = #{statusValue}, answer = #{answer,jdbcType=LONGVARCHAR}, model = #{model,jdbcType=VARCHAR}, attempt_id = NULL,
+                           pending_until_ms = NULL, updated_at_ms = #{now}
+        WHERE id = #{turnId} AND attempt_id = #{attemptId}
+    </update>
+</mapper>

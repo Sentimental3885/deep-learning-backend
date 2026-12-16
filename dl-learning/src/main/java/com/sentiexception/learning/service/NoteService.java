@@ -4,6 +4,7 @@ import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.common.result.Page;
 import com.sentiexception.learning.domain.dto.NoteDTO;
+import com.sentiexception.learning.domain.po.NotePO;
 import com.sentiexception.learning.domain.query.NoteRow;
 import com.sentiexception.learning.domain.vo.NoteVO;
 import com.sentiexception.learning.mapper.NoteMapper;
@@ -28,7 +29,14 @@ public class NoteService {
     public NoteVO createNote(long notebookId, NoteDTO input) {
         notebooks.requireNotebook(notebookId);
         long now = System.currentTimeMillis();
-        long id = mapper.insertNote(notebookId, input, now, validate(input));
+        var entity = NotePO.builder()
+                .notebookId(notebookId)
+                .title(validate(input))
+                .content(input.content())
+                .updatedAtMs(now)
+                .build();
+        mapper.insert(entity);
+        long id = entity.getId();
         return note(notebookId, id);
     }
 
@@ -43,7 +51,7 @@ public class NoteService {
         if (input.version() == null || input.version() < 1 || input.starred() == null) {
             throw new BizException(BizCode.INVALID_REQUEST);
         }
-        int changed = mapper.updateNote(notebookId, input, noteId, validate(input));
+        int changed = mapper.updateNote(notebookId, input, noteId, validate(input), System.currentTimeMillis());
         NoteVO saved = note(notebookId, noteId);
         if (changed == 0) {
             throw new BizException(BizCode.BUSINESS_CONFLICT, "笔记版本已更新，请重新读取");

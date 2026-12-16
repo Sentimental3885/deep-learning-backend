@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.system.mapper.UserMapper">
+
+    <sql id="AccountColumns">
+        id AS user_id, school_id, stid, role, status, auth_version, must_change_password
+    </sql>
+
+    <select id="findCredentials" resultType="com.sentiexception.system.domain.query.AccountCredentialsRow">
+        SELECT
+        <include refid="AccountColumns"/>
+        , password_hash FROM `user` WHERE school_id = #{schoolId} AND stid = #{stid}
+    </select>
+
+    <select id="findAccount" resultType="com.sentiexception.system.domain.model.AccountSnapshot">
+        SELECT
+        <include refid="AccountColumns"/>
+         FROM `user` WHERE id = #{userId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO `user` (school_id, stid, password_hash, role, must_change_password)
+        VALUES (#{schoolId}, #{stid}, #{passwordHash}, #{role}, 1)
+    </insert>
+
+    <select id="findClassInSchool" resultType="java.lang.Long">
+        SELECT c.id FROM clazz c
+        JOIN major m ON m.id = c.major_id AND m.school_id = c.school_id
+        WHERE c.id = #{clazzId} AND c.school_id = #{schoolId}
+        FOR UPDATE
+    </select>
+
+    <insert id="insertStudent">
+        INSERT INTO student (user_id, clazz_id, name) VALUES (#{userId}, #{clazzId}, #{name})
+    </insert>
+
+    <insert id="insertTeacher">
+        INSERT INTO teacher (user_id, name) VALUES (#{userId}, #{name})
+    </insert>
+
+    <update id="changePassword">
+        UPDATE `user`
+        SET password_hash = #{passwordHash}, must_change_password = 0, auth_version = auth_version + 1
+        WHERE id = #{userId} AND auth_version = #{authVersion} AND status = 0
+    </update>
+
+    <update id="resetPassword">
+        UPDATE `user`
+        SET password_hash = #{passwordHash}, must_change_password = 1, auth_version = auth_version + 1
+        WHERE id = #{userId} AND school_id = #{schoolId} AND role IN (2, 3)
+    </update>
+
+    <update id="setStatus">
+        UPDATE `user` SET status = #{status}, auth_version = auth_version + 1
+        WHERE id = #{userId} AND school_id = #{schoolId} AND role IN (2, 3)
+    </update>
+
+</mapper>

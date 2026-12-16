@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.file.mapper.BusinessFileMapper">
+
+    <sql id="FILE_DETAILS">
+        SELECT u.id AS uploadId, u.original_filename AS filename, a.mime_type AS mimeType,
+               a.file_size AS fileSize, a.object_key AS objectKey
+        FROM file_upload u JOIN file_asset a ON a.id = u.asset_id
+        WHERE u.id = #{id} AND u.delete_time IS NULL AND a.status = 0
+    </sql>
+
+    <update id="bind">
+        UPDATE file_upload SET status = 1 WHERE id = #{id} AND user_id = #{userId}
+        AND status = 0 AND delete_time IS NULL
+    </update>
+
+    <update id="release">
+        UPDATE file_upload SET status = 0 WHERE id = #{uploadId} AND status = 1
+    </update>
+
+    <update id="deleteDraft">
+        UPDATE file_upload SET status = 2, delete_time = CURRENT_TIMESTAMP
+        WHERE id = #{id} AND user_id = #{userId} AND status = 0 AND delete_time IS NULL
+    </update>
+
+    <select id="findStatus" resultType="java.lang.Integer">
+        SELECT status FROM file_upload WHERE id = #{id} AND user_id = #{userId}
+    </select>
+
+    <select id="findAttached" resultType="com.sentiexception.file.domain.query.StoredFile">
+        <include refid="FILE_DETAILS"/>
+        AND u.status = 1
+    </select>
+
+</mapper>

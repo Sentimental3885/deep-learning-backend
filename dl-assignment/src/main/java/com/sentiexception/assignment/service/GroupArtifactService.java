@@ -1,6 +1,7 @@
 package com.sentiexception.assignment.service;
 
 import com.sentiexception.assignment.domain.dto.ArtifactDTO;
+import com.sentiexception.assignment.domain.po.GroupArtifactPO;
 import com.sentiexception.assignment.domain.query.ArtifactRow;
 import com.sentiexception.assignment.domain.vo.ArtifactVO;
 import com.sentiexception.assignment.mapper.GroupArtifactMapper;
@@ -38,7 +39,15 @@ public class GroupArtifactService {
         long user = CurrentUser.require().userId();
         files.bind(user, List.of(input.uploadId()), Set.of(), attachment -> {});
         long now = System.currentTimeMillis();
-        long id = mapper.insertArtifact(groupId, input, user, now);
+        var entity = GroupArtifactPO.builder()
+                .groupId(groupId)
+                .taskId(input.taskId())
+                .uploaderUserId(user)
+                .uploadId(input.uploadId())
+                .createdAtMs(now)
+                .build();
+        mapper.insert(entity);
+        long id = entity.getId();
         return artifact(new ArtifactRow(id, input.taskId(), user, input.uploadId(), now));
     }
 

@@ -1,6 +1,8 @@
 package com.sentiexception.assignment.service;
 
 import com.sentiexception.academic.api.OfferingAssignmentCounts;
+import com.sentiexception.assignment.domain.query.AssignmentItemRow;
+import com.sentiexception.assignment.domain.query.FeedbackItemRow;
 import com.sentiexception.assignment.domain.vo.AssignmentItemVO;
 import com.sentiexception.assignment.domain.vo.CourseworkCountsVO;
 import com.sentiexception.assignment.domain.vo.FeedbackItemVO;
@@ -26,10 +28,10 @@ public class StudentCourseworkService implements OfferingAssignmentCounts {
     }
 
     public List<AssignmentItemVO> deadlines(LoginPrincipal actor, Instant start, Instant end, boolean unsubmittedOnly) {
-        return mapper.deadlines(actor, start, end, unsubmittedOnly);
+        return mapper.deadlines(actor, start, end, unsubmittedOnly).stream().map(AssignmentItemRow::view).toList();
     }
 
     public List<FeedbackItemVO> recentFeedback(LoginPrincipal actor) {
-        return mapper.recentFeedback(actor);
+        return mapper.recentFeedback(actor).stream().map(FeedbackItemRow::view).toList();
     }
 }

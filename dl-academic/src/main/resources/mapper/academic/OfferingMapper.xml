@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.academic.mapper.OfferingMapper">
+
+    <sql id="OFFERINGS_SCOPE">
+        FROM academic_offering o JOIN academic_term t ON t.id = o.term_id
+        WHERE t.school_id = #{school} AND (#{termId} IS NULL OR o.term_id = #{termId})
+    </sql>
+
+    <select id="findTeachers" resultType="com.sentiexception.academic.domain.vo.TeacherVO">
+        SELECT t.user_id AS userId, t.name FROM academic_offering_teacher a
+        JOIN teacher t ON t.user_id = a.user_id WHERE a.offering_id = #{id} ORDER BY t.user_id
+    </select>
+
+    <select id="countActiveTeachers" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM `user` WHERE id IN (<foreach collection="teachers" item="teacher" separator=",">#{teacher}</foreach>) AND school_id = #{school} AND role = 2 AND status = 0
+    </select>
+
+    <delete id="deleteTeachers">
+        DELETE FROM academic_offering_teacher WHERE offering_id = #{offeringId}
+    </delete>
+
+    <insert id="insertTeacher">
+        INSERT INTO academic_offering_teacher (offering_id, user_id) VALUES (#{offeringId}, #{teacher})
+    </insert>
+
+    <select id="findTerm" resultType="java.lang.Long">
+        SELECT id FROM academic_term
+        WHERE id = #{id} AND school_id = #{schoolId}
+    </select>
+
+    <select id="findCourse" resultType="java.lang.Long">
+        SELECT id FROM academic_course
+        WHERE id = #{id} AND school_id = #{schoolId}
+    </select>
+
+    <select id="countOfferings" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="OFFERINGS_SCOPE"/>
+    </select>
+
+    <select id="findOfferingIds" resultType="java.lang.Long">
+        SELECT o.id
+        <include refid="OFFERINGS_SCOPE"/>
+        ORDER BY o.id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+</mapper>

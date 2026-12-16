@@ -3,6 +3,7 @@ package com.sentiexception.academic.service;
 import com.sentiexception.academic.domain.dto.MaterialDTO;
 import com.sentiexception.academic.domain.dto.MaterialVisibilityDTO;
 import com.sentiexception.academic.domain.enums.MaterialType;
+import com.sentiexception.academic.domain.po.MaterialPO;
 import com.sentiexception.academic.domain.query.MaterialRow;
 import com.sentiexception.academic.domain.vo.MaterialVO;
 import com.sentiexception.academic.mapper.MaterialMapper;
@@ -90,13 +91,28 @@ public class MaterialService {
         Set<Long> previous = id == null ? Set.of() : Set.copyOf(attachments(id));
         files.bind(actor.userId(), uploadIds, previous, attachment -> {});
         boolean updating = id != null;
-        id = mapper.saveMaterial(id, offeringId, input, title, json.writeValueAsString(points));
+        String knowledgePoints = json.writeValueAsString(points);
+        if (!updating) {
+            var entity = MaterialPO.builder()
+                    .offeringId(offeringId)
+                    .type(input.type().name())
+                    .title(title)
+                    .description(input.description())
+                    .teachingWeek(input.teachingWeek())
+                    .questionCount(input.questionCount())
+                    .knowledgePoints(knowledgePoints)
+                    .build();
+            mapper.insert(entity);
+            id = entity.getId();
+        } else {
+            mapper.updateMaterial(id, offeringId, input, title, knowledgePoints);
+        }
         if (updating) {
             mapper.deleteAttachments(id);
             previous.stream().filter(upload -> !uploadIds.contains(upload)).sorted().forEach(files::release);
         }
         for (int position = 0; position < uploadIds.size(); position++) {
-            mapper.insertAttachment(id, uploadIds, position);
+            mapper.insertAttachment(id, uploadIds.get(position), position);
         }
         return view(find(offeringId, id, false));
     }

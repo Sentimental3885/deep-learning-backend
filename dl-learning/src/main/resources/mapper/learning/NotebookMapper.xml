@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.learning.mapper.NotebookMapper">
+
+    <sql id="NotebookQuery">
+        SELECT b.id, b.offering_id AS offeringId, c.name AS courseName,
+               (SELECT COUNT(*) FROM learning_note n WHERE n.notebook_id = b.id) AS noteCount
+        FROM learning_notebook b JOIN academic_offering o ON o.id = b.offering_id
+        JOIN academic_course c ON c.id = o.course_id
+    </sql>
+
+    <select id="countNotebooks" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM learning_notebook WHERE user_id = #{user}
+    </select>
+
+    <select id="findNotebooks" resultType="com.sentiexception.learning.domain.vo.NotebookVO">
+        <include refid="NotebookQuery"/>
+        WHERE b.user_id = #{user} ORDER BY b.id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <insert id="insertNotebook">
+        INSERT INTO learning_notebook (user_id, offering_id) VALUES (#{actor.userId}, #{input.offeringId})
+        ON DUPLICATE KEY UPDATE id = id
+    </insert>
+
+    <select id="findNotebook" resultType="com.sentiexception.learning.domain.vo.NotebookVO">
+        <include refid="NotebookQuery"/>
+        WHERE b.user_id = #{actor.userId} AND b.offering_id = #{input.offeringId}
+    </select>
+
+    <select id="findNotebookId" resultType="java.lang.Long">
+        SELECT id FROM learning_notebook WHERE id = #{notebookId} AND user_id = #{userId}
+    </select>
+
+</mapper>

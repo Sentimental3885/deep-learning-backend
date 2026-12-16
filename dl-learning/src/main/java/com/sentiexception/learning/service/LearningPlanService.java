@@ -6,6 +6,7 @@ import com.sentiexception.common.exception.BizException;
 import com.sentiexception.framework.auth.CurrentUser;
 import com.sentiexception.learning.domain.dto.CapacityDTO;
 import com.sentiexception.learning.domain.dto.PlanDTO;
+import com.sentiexception.learning.domain.po.LearningPlanPO;
 import com.sentiexception.learning.domain.vo.CalendarDayVO;
 import com.sentiexception.learning.domain.vo.CapacityVO;
 import com.sentiexception.learning.domain.vo.PlanVO;
@@ -49,7 +50,14 @@ public class LearningPlanService {
                 || input.estimatedMinutes() > 1440) {
             throw new BizException(BizCode.INVALID_REQUEST);
         }
-        long id = mapper.insertPlan(title, input, user());
+        var entity = LearningPlanPO.builder()
+                .userId(user())
+                .title(title)
+                .planDate(input.date())
+                .estimatedMinutes(input.estimatedMinutes())
+                .build();
+        mapper.insert(entity);
+        long id = entity.getId();
         return new PlanVO(id, title, input.date(), input.estimatedMinutes());
     }
 

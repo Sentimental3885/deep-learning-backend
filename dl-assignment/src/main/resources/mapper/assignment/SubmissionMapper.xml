@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.assignment.mapper.SubmissionMapper">
+
+    <sql id="SUBMISSION_COLUMNS">
+        s.id, s.assignment_id AS assignmentId, s.user_id AS userId, s.group_id AS groupId, s.client_request_id AS requestId,
+        description, submitted_at_ms AS submittedMs
+    </sql>
+
+    <sql id="SUBMISSIONS_SCOPE">
+        FROM coursework_submission s WHERE assignment_id = #{assignmentId}
+    </sql>
+
+    <insert id="insertAttachment">
+        INSERT INTO coursework_submission_file (submission_id, upload_id, position)
+        VALUES (#{id}, #{uploadId}, #{position})
+    </insert>
+
+    <select id="findDownloadTarget" resultType="com.sentiexception.assignment.domain.query.DownloadTarget">
+        SELECT a.offering_id AS offeringId, s.user_id AS userId, s.group_id AS groupId FROM coursework_submission s
+        JOIN coursework_assignment a ON a.id = s.assignment_id
+        JOIN coursework_submission_file f ON f.submission_id = s.id
+        WHERE s.id = #{contextId} AND f.upload_id = #{uploadId}
+    </select>
+
+    <select id="findMember" resultType="java.lang.Integer">
+        SELECT 1 FROM coursework_group_member WHERE group_id = #{target.groupId} AND user_id = #{actor.userId}
+    </select>
+
+    <select id="findMine" resultType="com.sentiexception.assignment.domain.query.SubmissionRow">
+        SELECT
+        <include refid="SUBMISSION_COLUMNS"/>
+        FROM coursework_submission s WHERE s.assignment_id = #{assignmentId}
+        AND ((s.group_id IS NULL AND s.user_id = #{userId}) OR EXISTS
+            (SELECT 1 FROM coursework_group_member m WHERE m.group_id = s.group_id AND m.user_id = #{userId}))
+    </select>
+
+    <select id="findGroup" resultType="com.sentiexception.assignment.domain.query.SubmissionRow">
+        SELECT
+        <include refid="SUBMISSION_COLUMNS"/>
+        FROM coursework_submission s WHERE s.assignment_id = #{assignmentId} AND s.group_id = #{groupId}
+    </select>
+
+    <select id="findSubmission" resultType="com.sentiexception.assignment.domain.query.SubmissionRow">
+        SELECT
+        <include refid="SUBMISSION_COLUMNS"/>
+        FROM coursework_submission s WHERE assignment_id = #{assignmentId} AND id = #{submissionId}
+    </select>
+
+    <select id="attachmentIds" resultType="java.lang.Long">
+        SELECT upload_id FROM coursework_submission_file WHERE submission_id = #{id} ORDER BY position
+    </select>
+
+    <select id="countSubmissions" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        <include refid="SUBMISSIONS_SCOPE"/>
+    </select>
+
+    <select id="findSubmissions" resultType="com.sentiexception.assignment.domain.query.SubmissionRow">
+        SELECT
+        <include refid="SUBMISSION_COLUMNS"/>
+        <include refid="SUBMISSIONS_SCOPE"/>
+        ORDER BY id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+</mapper>

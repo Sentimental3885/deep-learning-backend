@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.learning.mapper.LearningPlanMapper">
+
+    <select id="findPlans" resultType="com.sentiexception.learning.domain.vo.PlanVO">
+        <bind name="endValue" value="monday.plusWeeks(1)"/>
+        SELECT id, title, plan_date AS date, estimated_minutes AS estimatedMinutes FROM learning_plan
+        WHERE user_id = #{actor.userId} AND plan_date >= #{monday} AND plan_date &lt; #{endValue} ORDER BY id
+    </select>
+
+    <insert id="saveCapacity">
+        INSERT INTO learning_capacity (user_id, weekday_minutes, weekend_minutes)
+        VALUES (#{userId}, #{request.weekdayMinutes}, #{request.weekendMinutes})
+        ON DUPLICATE KEY UPDATE weekday_minutes = #{request.weekdayMinutes}, weekend_minutes = #{request.weekendMinutes}
+    </insert>
+
+    <select id="findCapacity" resultType="com.sentiexception.learning.domain.vo.CapacityVO">
+        SELECT weekday_minutes AS weekdayMinutes, weekend_minutes AS weekendMinutes
+        FROM learning_capacity WHERE user_id = #{user}
+    </select>
+
+</mapper>
