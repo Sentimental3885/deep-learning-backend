@@ -12,3 +12,6 @@ CREATE TABLE `user` (
     must_change_password TINYINT NOT NULL,
     UNIQUE (school_id, stid)
 );
+
+CREATE TABLE student (user_id BIGINT PRIMARY KEY, name VARCHAR(64), clazz_id BIGINT);
+CREATE TABLE teacher (user_id BIGINT PRIMARY KEY, name VARCHAR(64));

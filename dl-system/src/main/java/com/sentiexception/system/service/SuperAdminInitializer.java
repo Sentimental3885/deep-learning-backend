@@ -52,8 +52,7 @@ public class SuperAdminInitializer implements ApplicationRunner {
         }
         Long schoolId = schools.findIdByName(school);
         if (schoolId == null) {
-            schools.insertSchool(school);
-            schoolId = schools.findIdByName(school);
+            schoolId = schools.insertSchool(school);
         }
         try {
             users.insert(new NewAccountPO(schoolId, stid, hash, role));

@@ -11,9 +11,13 @@
         SELECT id FROM school WHERE school_name = #{name}
     </select>
 
-    <insert id="insertSchool">
+    <insert id="insertSchoolWithKey" useGeneratedKeys="true" keyProperty="key.id" keyColumn="id">
         INSERT INTO school (school_name) VALUES (#{name})
     </insert>
+
+    <update id="rename">
+        UPDATE school SET school_name = #{name} WHERE id = #{schoolId}
+    </update>
 
     <select id="lockSchool" resultType="java.lang.Long">
         SELECT id FROM school WHERE id = #{schoolId} FOR SHARE

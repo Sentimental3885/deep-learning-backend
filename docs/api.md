@@ -22,12 +22,20 @@
 | `POST /api/auth/logout` | 已登录 | Bearer 刷新令牌 | `null` |
 | `GET /api/auth/me` | 已登录 | — | `{userId,schoolId,stid,role,mustChangePassword}` |
 | `POST /api/auth/change-password` | 已登录 | `{currentPassword,newPassword}` | `null` |
+| `POST /api/system/schools` | 超级管理员 | `{schoolName}` | `{id,schoolName}` |
+| `PUT /api/system/schools/{schoolId}` | 超级管理员 | `{schoolName}` | `{id,schoolName}` |
+| `POST /api/system/schools/{schoolId}/admins` | 超级管理员 | `{stid,temporaryPassword}` | 新建学校管理员的用户 ID |
+| `GET /api/system/schools/{schoolId}/admins` | 超级管理员 | `page,size` | 该校管理员分页，含禁用账号，条目为 `{userId,stid,role,status,name,clazzId}`，后两项为空 |
 | `POST /api/system/schools/{schoolId}/accounts` | 管理员 | `{stid,name,role,clazzId,temporaryPassword}` | 账号 ID |
 | `POST /api/system/schools/{schoolId}/accounts/import` | 管理员 | 上述创建对象的 JSON 数组，1–100 条 | 账号 ID 数组，与请求顺序一致 |
 | `POST /api/system/schools/{schoolId}/accounts/{userId}/reset-password` | 管理员 | `{temporaryPassword}` | `null` |
 | `PATCH /api/system/schools/{schoolId}/accounts/{userId}/status` | 管理员 | `{status}`，`0` 正常，`1` 禁用 | `null` |
 
 `stid` 为学工号，登录失败返回 `40101`，频繁登录返回 `42900`。`user` 和 `/me` 的字段相同，令牌有效期单位为秒。刷新成功后替换整组令牌，旧刷新令牌失效。首次登录或管理员重置后按 `mustChangePassword` 进入改密流程，改密成功后重新登录。新密码和临时密码至少 12 个字符，UTF-8 最长 72 字节。账号创建支持教师、学生两种角色，学生须提供本校班级 ID，教师的 `clazzId` 为空。批量导入在一笔事务内完成。
+
+学校名称必填，最多 128 个字符，保存时去除首尾空白。重名返回 `40910`，原名重复保存成功。改名保留学校 ID 和所有关联数据。学校不存在返回 `40405`。
+
+学校管理员通过 `/admins` 单独创建，服务端固定角色为 `1`，首次登录须改密。学工号为 1–64 个字符，不能包含首尾空白，同校任意角色占用该学工号时返回 `40906`。查询按用户 ID 升序分页。普通 `/accounts` 创建和导入仍限师生。
 
 ## 3. 文件上传与业务访问
 

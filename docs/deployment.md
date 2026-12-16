@@ -45,7 +45,11 @@ DL_INIT_ADMIN_PASSWORD=
 3. 用访问令牌调用 `POST /api/auth/change-password`，提交 `currentPassword` 和 `newPassword`，然后使用新密码重新登录。详见[认证接口](api.md)。
 4. 将 `DL_INIT_ADMIN_ENABLED` 改回 `false`，清空 `DL_INIT_ADMIN_PASSWORD`，同时清理 Shell 中的同名变量。执行 `docker compose up -d --no-deps --force-recreate backend`，从容器环境中移除临时密码。不要提交 `.env`。
 
-## 手动初始化学校管理员（可选）
+## 创建学校和学校管理员
+
+超级管理员改密并重新登录后，先通过 `GET /api/auth/schools` 查找学校。已有学校直接复用其 ID，缺少时调用 `POST /api/system/schools` 创建并读取 `data.id`。通过 `GET /api/system/schools/{schoolId}/admins` 确认管理员列表，再用同一路径的 POST 接口创建账号。新管理员首次登录须改密。详见[账号管理接口](api.md#2-认证与账号管理现有)。
+
+### 新库手动初始化学校管理员（可选）
 
 新库建表后，使用已安装 `bcrypt` 包的 Python 3 在可信机器上生成临时密码的 BCrypt 哈希。建议临时密码使用至少 12 个字符，最多 72 个 UTF-8 字节。
 
