@@ -9,6 +9,8 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface UserMapper {
 
+    Long lockFirstByRole(@Param("role") int role);
+
     AccountCredentialsRow findCredentials(@Param("schoolId") long schoolId, @Param("stid") String stid);
 
     AccountSnapshot findAccount(@Param("userId") long userId);

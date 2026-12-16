@@ -7,6 +7,14 @@
         SELECT id, school_name FROM school ORDER BY school_name, id
     </select>
 
+    <select id="findIdByName" resultType="java.lang.Long">
+        SELECT id FROM school WHERE school_name = #{name}
+    </select>
+
+    <insert id="insertSchool">
+        INSERT INTO school (school_name) VALUES (#{name})
+    </insert>
+
     <select id="lockSchool" resultType="java.lang.Long">
         SELECT id FROM school WHERE id = #{schoolId} FOR SHARE
     </select>

@@ -10,5 +10,9 @@ public interface SchoolMapper {
 
     List<SchoolOptionVO> findOptions();
 
+    Long findIdByName(@Param("name") String name);
+
+    int insertSchool(@Param("name") String name);
+
     Long lockSchool(@Param("schoolId") long schoolId);
 }

@@ -7,7 +7,7 @@
 1. 将根目录的 [.env.example](../.env.example) 复制为 `.env`。填写 `DL_MYSQL_PASSWORD`、`DL_MYSQL_ROOT_PASSWORD` 和 `DL_REDIS_PASSWORD`，给每项使用独立的随机密码。保留 `DL_MYSQL_USERNAME=dl_app`，后端使用该数据库账号。Compose 优先读取当前 Shell 中的同名环境变量，部署前请检查这些变量与 `.env` 的取值是否一致。
 2. 为 `DL_AUTH_JWT_SECRET` 生成至少 32 个随机字节并使用 Base64 编码，例如 `openssl rand -base64 32`。更新应用时保留该值，避免使已有令牌失效。
 3. 根据需要填写 `DL_AMAZON_BUCKET`、`DL_AMAZON_REGION` 和 `DEEPSEEK_API_KEY`。使用 S3 静态凭据时，同时填写 `DL_AMAZON_ACCESS_KEY_ID` 和 `DL_AMAZON_SECRET_ACCESS_KEY`。使用 AWS 工作负载身份时，让容器能够访问相应的凭据提供方。浏览器直传需要在 S3 桶的 CORS 中允许前端来源发起 `PUT` 和 `GET`。
-4. 校验配置并启动。
+4. 如需自动创建首个超级管理员，先按[初始化超级管理员](#初始化超级管理员)填写 `.env`，再校验配置并启动。
 
 ```sh
 docker compose config --quiet
@@ -25,7 +25,27 @@ MySQL 首次使用空数据卷时创建 `DL_MYSQL_DATABASE` 指定的库，并�
 
 两者均在外部时，使用 `docker compose up -d --build --no-deps backend`。只将其中一项放在外部时，先执行 `docker compose up -d --wait mysql` 或 `docker compose up -d --wait redis` 启动所需的容器依赖，再用上述 `--no-deps` 命令启动后端。
 
-## 初始化首个学校管理员
+## 初始化超级管理员
+
+默认关闭。首次部署或已有数据库缺少超级管理员时，在 `.env` 中设置以下变量。将密码项填为独立的随机临时密码，留空会导致首次创建失败。可用 `openssl rand -base64 24` 生成。
+
+```dotenv
+DL_INIT_ADMIN_ENABLED=true
+DL_INIT_ADMIN_SCHOOL=演示学校
+DL_INIT_ADMIN_STID=admin
+DL_INIT_ADMIN_PASSWORD=
+```
+
+学校名称最多 128 个字符，学工号最多 64 个字符，两者都不能为空或带首尾空白。密码至少 12 个字符，UTF-8 编码最多 72 字节。使用 IDE 或直接运行 JAR 时，将这四项设为进程环境变量。仅在仓库根目录放置 `.env` 不会让 Java 自动读取它。
+
+后端启动时检查全库。已有超级管理员（含禁用账号）时直接跳过，不修改密码、状态或学校。否则复用同名学校或自动建校，创建 `role=0` 的账号并保存 BCrypt 哈希。学校是登录时的归属信息，超级管理员可跨校管理。配置无效或本校学工号已占用时，初始化事务回滚且后端启动失败。修正配置后重新创建后端容器，已有账号不会被提权。
+
+1. 执行首次启动命令。已部署当前版本时可执行 `docker compose up -d --no-deps backend` 应用配置。
+2. 用 `GET /api/auth/schools` 查询学校 ID，向 `POST /api/auth/login` 提交 `schoolId`、`stid` 和临时密码 `password`。确认 `data.user.role` 为 `0` 且 `mustChangePassword` 为 `true`。
+3. 用访问令牌调用 `POST /api/auth/change-password`，提交 `currentPassword` 和 `newPassword`，然后使用新密码重新登录。详见[认证接口](api.md)。
+4. 将 `DL_INIT_ADMIN_ENABLED` 改回 `false`，清空 `DL_INIT_ADMIN_PASSWORD`，同时清理 Shell 中的同名变量。执行 `docker compose up -d --no-deps --force-recreate backend`，从容器环境中移除临时密码。不要提交 `.env`。
+
+## 手动初始化学校管理员（可选）
 
 新库建表后，使用已安装 `bcrypt` 包的 Python 3 在可信机器上生成临时密码的 BCrypt 哈希。建议临时密码使用至少 12 个字符，最多 72 个 UTF-8 字节。
 

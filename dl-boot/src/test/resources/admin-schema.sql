@@ -1,0 +1,14 @@
+CREATE TABLE school (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    school_name VARCHAR(128) NOT NULL UNIQUE
+);
+CREATE TABLE `user` (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    school_id BIGINT NOT NULL,
+    stid VARCHAR(64) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role TINYINT NOT NULL,
+    status TINYINT NOT NULL DEFAULT 0,
+    must_change_password TINYINT NOT NULL,
+    UNIQUE (school_id, stid)
+);

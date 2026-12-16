@@ -7,6 +7,10 @@
         id AS user_id, school_id, stid, role, status, auth_version, must_change_password
     </sql>
 
+    <select id="lockFirstByRole" resultType="java.lang.Long">
+        SELECT id FROM `user` WHERE role = #{role} LIMIT 1 FOR UPDATE
+    </select>
+
     <select id="findCredentials" resultType="com.sentiexception.system.domain.query.AccountCredentialsRow">
         SELECT
         <include refid="AccountColumns"/>
