@@ -1,7 +1,7 @@
 package com.sentiexception.interaction.mapper;
 
 import com.sentiexception.common.result.GeneratedKey;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import com.sentiexception.interaction.domain.dto.PostDTO;
 import com.sentiexception.interaction.domain.query.PostRow;
 import com.sentiexception.interaction.domain.query.PostSummaryRow;

@@ -5,7 +5,7 @@ import com.sentiexception.academic.service.OfferingAccessService;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.file.strategy.FileDownloadAccess;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

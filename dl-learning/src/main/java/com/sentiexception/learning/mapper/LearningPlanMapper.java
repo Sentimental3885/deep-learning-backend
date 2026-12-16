@@ -1,7 +1,7 @@
 package com.sentiexception.learning.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import com.sentiexception.learning.domain.dto.CapacityDTO;
 import com.sentiexception.learning.domain.po.LearningPlanPO;
 import com.sentiexception.learning.domain.vo.CapacityVO;

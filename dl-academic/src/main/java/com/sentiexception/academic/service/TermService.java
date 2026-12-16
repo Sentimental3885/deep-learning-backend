@@ -6,7 +6,7 @@ import com.sentiexception.academic.domain.vo.TermVO;
 import com.sentiexception.academic.mapper.TermMapper;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;

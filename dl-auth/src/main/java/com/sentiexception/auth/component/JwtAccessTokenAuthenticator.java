@@ -4,7 +4,7 @@ import com.sentiexception.auth.service.JwtService;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.framework.auth.AccessTokenAuthenticator;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

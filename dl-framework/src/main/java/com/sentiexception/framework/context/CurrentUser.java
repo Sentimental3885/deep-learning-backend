@@ -1,4 +1,4 @@
-package com.sentiexception.framework.auth;
+package com.sentiexception.framework.context;
 
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
@@ -17,11 +17,11 @@ public final class CurrentUser {
         return principal;
     }
 
-    static void set(LoginPrincipal principal) {
+    public static void set(LoginPrincipal principal) {
         PRINCIPAL.set(principal);
     }
 
-    static void clear() {
+    public static void clear() {
         PRINCIPAL.remove();
     }
 }

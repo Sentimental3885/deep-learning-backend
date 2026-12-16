@@ -3,7 +3,7 @@ package com.sentiexception.assignment.mapper;
 import com.sentiexception.assignment.domain.query.AssignmentItemRow;
 import com.sentiexception.assignment.domain.query.FeedbackItemRow;
 import com.sentiexception.assignment.domain.vo.CourseworkCountsVO;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import java.time.Instant;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;

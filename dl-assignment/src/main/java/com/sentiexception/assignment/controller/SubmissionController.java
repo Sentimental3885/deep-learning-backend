@@ -9,7 +9,7 @@ import com.sentiexception.assignment.service.SubmissionService;
 import com.sentiexception.common.auth.Role;
 import com.sentiexception.common.result.Page;
 import com.sentiexception.common.result.Result;
-import com.sentiexception.framework.auth.RequireRole;
+import com.sentiexception.framework.annotation.RequireRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 

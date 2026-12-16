@@ -3,7 +3,7 @@ package com.sentiexception.academic.mapper;
 import com.sentiexception.academic.domain.dto.JoinCodeDTO;
 import com.sentiexception.academic.domain.query.JoinTarget;
 import com.sentiexception.academic.domain.vo.EnrolledStudentVO;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;

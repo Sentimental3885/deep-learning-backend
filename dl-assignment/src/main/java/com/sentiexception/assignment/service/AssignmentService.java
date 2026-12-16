@@ -12,7 +12,7 @@ import com.sentiexception.common.auth.Role;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.common.result.Page;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

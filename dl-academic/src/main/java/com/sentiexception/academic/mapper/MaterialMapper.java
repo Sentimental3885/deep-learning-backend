@@ -5,7 +5,7 @@ import com.sentiexception.academic.domain.dto.MaterialDTO;
 import com.sentiexception.academic.domain.dto.MaterialVisibilityDTO;
 import com.sentiexception.academic.domain.po.MaterialPO;
 import com.sentiexception.academic.domain.query.MaterialRow;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;

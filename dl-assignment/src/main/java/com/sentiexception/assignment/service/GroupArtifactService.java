@@ -7,7 +7,7 @@ import com.sentiexception.assignment.domain.vo.ArtifactVO;
 import com.sentiexception.assignment.mapper.GroupArtifactMapper;
 import com.sentiexception.common.result.Page;
 import com.sentiexception.file.service.BusinessFileService;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;

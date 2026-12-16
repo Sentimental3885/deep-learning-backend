@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.sentiexception.assignment.domain.po.SubmissionPO;
 import com.sentiexception.assignment.domain.query.DownloadTarget;
 import com.sentiexception.assignment.domain.query.SubmissionRow;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;

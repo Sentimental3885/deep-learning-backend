@@ -3,7 +3,7 @@ package com.sentiexception.learning.service;
 import com.sentiexception.assignment.service.StudentCourseworkService;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.learning.domain.dto.CapacityDTO;
 import com.sentiexception.learning.domain.dto.PlanDTO;
 import com.sentiexception.learning.domain.po.LearningPlanPO;

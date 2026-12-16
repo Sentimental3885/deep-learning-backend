@@ -5,7 +5,7 @@ import com.sentiexception.assignment.domain.dto.AssignmentSaveDTO;
 import com.sentiexception.assignment.domain.po.AssignmentPO;
 import com.sentiexception.assignment.domain.query.AssignmentDetailRow;
 import com.sentiexception.assignment.domain.query.AssignmentRow;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;

@@ -3,7 +3,7 @@ package com.sentiexception.interaction.controller;
 import com.sentiexception.common.auth.Role;
 import com.sentiexception.common.result.Page;
 import com.sentiexception.common.result.Result;
-import com.sentiexception.framework.auth.RequireRole;
+import com.sentiexception.framework.annotation.RequireRole;
 import com.sentiexception.interaction.domain.dto.FaqDTO;
 import com.sentiexception.interaction.domain.dto.QuestionDTO;
 import com.sentiexception.interaction.domain.dto.ReplyDTO;

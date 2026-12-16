@@ -8,7 +8,7 @@ import com.sentiexception.academic.mapper.OfferingMapper;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.common.result.Page;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import java.util.HashSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;

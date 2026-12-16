@@ -7,7 +7,7 @@ import com.sentiexception.assignment.domain.vo.AssignmentItemVO;
 import com.sentiexception.assignment.domain.vo.CourseworkCountsVO;
 import com.sentiexception.assignment.domain.vo.FeedbackItemVO;
 import com.sentiexception.assignment.mapper.StudentCourseworkMapper;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;

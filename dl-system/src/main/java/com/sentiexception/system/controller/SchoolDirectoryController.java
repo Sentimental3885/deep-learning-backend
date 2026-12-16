@@ -3,7 +3,7 @@ package com.sentiexception.system.controller;
 import com.sentiexception.common.auth.Role;
 import com.sentiexception.common.result.Page;
 import com.sentiexception.common.result.Result;
-import com.sentiexception.framework.auth.RequireRole;
+import com.sentiexception.framework.annotation.RequireRole;
 import com.sentiexception.system.domain.dto.ClassDTO;
 import com.sentiexception.system.domain.dto.MajorDTO;
 import com.sentiexception.system.domain.vo.DirectoryAccountVO;

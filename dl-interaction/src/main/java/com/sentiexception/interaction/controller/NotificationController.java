@@ -2,7 +2,7 @@ package com.sentiexception.interaction.controller;
 
 import com.sentiexception.common.result.Page;
 import com.sentiexception.common.result.Result;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.interaction.domain.vo.NotificationVO;
 import com.sentiexception.interaction.domain.vo.ReadReceiptVO;
 import com.sentiexception.interaction.domain.vo.UnreadCountVO;

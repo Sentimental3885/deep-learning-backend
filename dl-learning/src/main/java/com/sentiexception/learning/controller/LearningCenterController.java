@@ -3,7 +3,7 @@ package com.sentiexception.learning.controller;
 import com.sentiexception.common.auth.Role;
 import com.sentiexception.common.result.Page;
 import com.sentiexception.common.result.Result;
-import com.sentiexception.framework.auth.RequireRole;
+import com.sentiexception.framework.annotation.RequireRole;
 import com.sentiexception.learning.domain.dto.CapacityDTO;
 import com.sentiexception.learning.domain.dto.NoteDTO;
 import com.sentiexception.learning.domain.dto.NotebookDTO;

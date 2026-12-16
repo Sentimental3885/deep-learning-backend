@@ -3,7 +3,7 @@ package com.sentiexception.system.service;
 import com.sentiexception.common.auth.Role;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import com.sentiexception.system.component.AccountPasswords;
 import com.sentiexception.system.domain.dto.CreateAccountDTO;
 import com.sentiexception.system.domain.po.NewAccountPO;

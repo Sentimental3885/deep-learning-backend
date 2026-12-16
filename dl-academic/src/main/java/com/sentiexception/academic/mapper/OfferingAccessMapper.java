@@ -1,7 +1,7 @@
 package com.sentiexception.academic.mapper;
 
 import com.sentiexception.academic.domain.vo.OfferingVO;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;

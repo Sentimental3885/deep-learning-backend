@@ -1,6 +1,6 @@
 package com.sentiexception.file.strategy;
 
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 
 public interface FileDownloadAccess {
     String contextType();

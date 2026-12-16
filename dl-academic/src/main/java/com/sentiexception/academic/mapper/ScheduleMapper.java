@@ -3,7 +3,7 @@ package com.sentiexception.academic.mapper;
 import com.sentiexception.academic.domain.query.TermDates;
 import com.sentiexception.academic.domain.query.TimetableRow;
 import com.sentiexception.academic.domain.vo.ScheduleSlotVO;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;

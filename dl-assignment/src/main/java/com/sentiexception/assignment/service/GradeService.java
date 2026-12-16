@@ -7,7 +7,7 @@ import com.sentiexception.assignment.domain.vo.FeedbackVO;
 import com.sentiexception.assignment.mapper.GradeMapper;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.interaction.service.NotificationService;
 import java.time.Instant;
 import java.util.List;

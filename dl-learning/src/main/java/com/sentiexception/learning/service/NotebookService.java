@@ -4,7 +4,7 @@ import com.sentiexception.academic.service.OfferingAccessService;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.common.result.Page;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.learning.domain.dto.NotebookDTO;
 import com.sentiexception.learning.domain.vo.NotebookVO;
 import com.sentiexception.learning.mapper.NotebookMapper;

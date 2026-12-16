@@ -4,7 +4,7 @@ import com.sentiexception.academic.service.OfferingAccessService;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.common.result.Page;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.interaction.domain.dto.FaqDTO;
 import com.sentiexception.interaction.domain.dto.QuestionDTO;
 import com.sentiexception.interaction.domain.dto.ReplyDTO;

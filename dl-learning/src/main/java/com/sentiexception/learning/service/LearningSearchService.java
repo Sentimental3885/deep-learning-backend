@@ -1,7 +1,7 @@
 package com.sentiexception.learning.service;
 
 import com.sentiexception.common.result.Page;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.learning.domain.enums.SearchType;
 import com.sentiexception.learning.domain.vo.SearchHitVO;
 import com.sentiexception.learning.mapper.LearningSearchMapper;

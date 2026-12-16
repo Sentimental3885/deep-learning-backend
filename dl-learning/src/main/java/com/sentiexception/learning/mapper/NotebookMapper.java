@@ -1,6 +1,6 @@
 package com.sentiexception.learning.mapper;
 
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import com.sentiexception.learning.domain.dto.NotebookDTO;
 import com.sentiexception.learning.domain.vo.NotebookVO;
 import java.util.List;

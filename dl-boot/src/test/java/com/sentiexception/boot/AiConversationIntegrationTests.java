@@ -2,7 +2,7 @@ package com.sentiexception.boot;
 
 import com.sentiexception.common.auth.Role;
 import com.sentiexception.framework.auth.AccessTokenAuthenticator;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;

@@ -1,4 +1,4 @@
-package com.sentiexception.framework.web;
+package com.sentiexception.framework.handler;
 
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;

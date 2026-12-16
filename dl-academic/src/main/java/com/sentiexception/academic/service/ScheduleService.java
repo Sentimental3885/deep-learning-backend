@@ -11,7 +11,7 @@ import com.sentiexception.academic.domain.vo.TimetableVO;
 import com.sentiexception.academic.mapper.ScheduleMapper;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;

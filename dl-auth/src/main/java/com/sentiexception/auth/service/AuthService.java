@@ -11,7 +11,7 @@ import com.sentiexception.auth.domain.vo.TokenPairVO;
 import com.sentiexception.auth.domain.vo.UserSummaryVO;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import com.sentiexception.system.component.AccountPasswords;
 import com.sentiexception.system.service.AccountQueryService;
 import java.time.Clock;

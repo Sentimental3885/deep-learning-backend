@@ -2,7 +2,7 @@ package com.sentiexception.learning.controller;
 
 import com.sentiexception.common.auth.Role;
 import com.sentiexception.common.result.Result;
-import com.sentiexception.framework.auth.RequireRole;
+import com.sentiexception.framework.annotation.RequireRole;
 import com.sentiexception.learning.domain.vo.HomeVO;
 import com.sentiexception.learning.service.LearningHomeService;
 import java.time.LocalDate;

@@ -5,7 +5,7 @@ import com.sentiexception.file.domain.dto.StartUploadDTO;
 import com.sentiexception.file.domain.dto.UploadRequestDTO;
 import com.sentiexception.file.domain.vo.StartUploadVO;
 import com.sentiexception.file.service.FileUploadService;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 

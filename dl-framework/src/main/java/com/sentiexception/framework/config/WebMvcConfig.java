@@ -1,5 +1,8 @@
-package com.sentiexception.framework.auth;
+package com.sentiexception.framework.config;
 
+import com.sentiexception.framework.auth.AccessTokenAuthenticator;
+import com.sentiexception.framework.interceptor.AuthInterceptor;
+import com.sentiexception.framework.interceptor.LogInterceptor;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
@@ -18,7 +21,8 @@ class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(authInterceptor);
+        registry.addInterceptor(new LogInterceptor()).order(0);
+        registry.addInterceptor(authInterceptor).order(1);
     }
 
     @Bean

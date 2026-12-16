@@ -16,7 +16,7 @@ import com.sentiexception.common.exception.BizException;
 import com.sentiexception.common.result.Page;
 import com.sentiexception.file.domain.vo.AttachmentVO;
 import com.sentiexception.file.service.BusinessFileService;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;

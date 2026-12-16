@@ -1,7 +1,7 @@
 package com.sentiexception.boot;
 
 import com.sentiexception.common.exception.BizCode;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.infrastructure.redis.RedisClient;
 import com.sentiexception.infrastructure.redis.RedisKeys;
 import com.sentiexception.system.component.AccountPasswords;

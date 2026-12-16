@@ -4,7 +4,7 @@ import com.sentiexception.common.result.Result;
 import com.sentiexception.file.domain.vo.DownloadVO;
 import com.sentiexception.file.service.BusinessFileService;
 import com.sentiexception.file.service.FileDownloadService;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 

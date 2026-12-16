@@ -3,7 +3,7 @@ package com.sentiexception.interaction.service;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.common.result.Page;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.interaction.domain.dto.CategoryDTO;
 import com.sentiexception.interaction.domain.dto.PostDTO;
 import com.sentiexception.interaction.domain.query.PostRow;

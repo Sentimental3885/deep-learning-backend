@@ -4,7 +4,7 @@ import com.sentiexception.common.auth.Role;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.common.result.Page;
-import com.sentiexception.framework.auth.CurrentUser;
+import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.system.domain.dto.ClassDTO;
 import com.sentiexception.system.domain.dto.MajorDTO;
 import com.sentiexception.system.domain.vo.DirectoryAccountVO;

@@ -1,4 +1,4 @@
-package com.sentiexception.framework.auth;
+package com.sentiexception.framework.context;
 
 import com.sentiexception.common.auth.Role;
 

@@ -2,8 +2,8 @@ package com.sentiexception.system.controller;
 
 import com.sentiexception.common.auth.Role;
 import com.sentiexception.common.result.Result;
-import com.sentiexception.framework.auth.CurrentUser;
-import com.sentiexception.framework.auth.RequireRole;
+import com.sentiexception.framework.annotation.RequireRole;
+import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.system.domain.dto.ChangeStatusDTO;
 import com.sentiexception.system.domain.dto.CreateAccountDTO;
 import com.sentiexception.system.domain.dto.ResetPasswordDTO;

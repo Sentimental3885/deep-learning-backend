@@ -6,7 +6,7 @@ import com.sentiexception.assignment.domain.query.ArtifactTarget;
 import com.sentiexception.assignment.domain.query.CourseworkGroupRow;
 import com.sentiexception.assignment.domain.query.TaskProgressRow;
 import com.sentiexception.assignment.domain.vo.MemberVO;
-import com.sentiexception.framework.auth.LoginPrincipal;
+import com.sentiexception.framework.context.LoginPrincipal;
 import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
