@@ -1,6 +1,6 @@
 package com.sentiexception.boot;
 
-import com.sentiexception.system.account.AccountPasswords;
+import com.sentiexception.system.component.AccountPasswords;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;

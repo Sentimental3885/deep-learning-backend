@@ -4,7 +4,7 @@ import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.framework.auth.CurrentUser;
 import com.sentiexception.infrastructure.redis.RedisClient;
 import com.sentiexception.infrastructure.redis.RedisKeys;
-import com.sentiexception.system.account.AccountPasswords;
+import com.sentiexception.system.component.AccountPasswords;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;

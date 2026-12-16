@@ -7,5 +7,5 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration
 @EnableScheduling
 @EnableConfigurationProperties(FileUploadProperties.class)
-class FileModuleConfiguration {
+public class FileModuleConfiguration {
 }

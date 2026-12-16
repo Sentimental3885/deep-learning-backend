@@ -1,13 +1,17 @@
 package com.sentiexception.boot;
 
 import com.sentiexception.common.exception.BizCode;
-import com.sentiexception.file.FileUploadService;
+import com.sentiexception.file.service.FileUploadService;
+import com.sentiexception.file.strategy.FileDownloadAccess;
 import com.sentiexception.infrastructure.s3.AmazonS3Client;
 import com.sentiexception.infrastructure.s3.AmazonS3Properties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.ResolvableType;
 import org.springframework.http.HttpHeaders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -49,6 +53,39 @@ class DeepLearningApplicationTests {
     @Test
     void contextLoads() {
         assertNotNull(fileUploads);
+    }
+
+    @Test
+    void apiHandlersDelegateToServicesAndAcceptRequestDtos() {
+        var mappings = webContext.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
+        mappings.getHandlerMethods().forEach((mapping, handler) -> {
+            if (mapping.getPatternValues().stream().noneMatch(path -> path.startsWith("/api/"))) {
+                return;
+            }
+            var type = handler.getBeanType();
+            assertTrue(type.getPackageName().endsWith(".controller"), type::getName);
+            assertFalse(type.isAnnotationPresent(Transactional.class), type::getName);
+            assertFalse(handler.hasMethodAnnotation(Transactional.class), handler::toString);
+            for (var field : type.getDeclaredFields()) {
+                if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                    assertTrue(field.getType().getPackageName().endsWith(".service"), field::toString);
+                }
+            }
+            for (var parameter : handler.getMethod().getParameters()) {
+                if (parameter.isAnnotationPresent(RequestBody.class)) {
+                    var body = ResolvableType.forType(parameter.getParameterizedType());
+                    var dto = List.class.isAssignableFrom(parameter.getType()) ? body.getGeneric(0) : body;
+                    assertTrue(dto.toClass().getPackageName().endsWith(".domain.dto"), handler::toString);
+                }
+            }
+        });
+    }
+
+    @Test
+    void eachDownloadContextHasOneAccessPolicy() {
+        var policies = webContext.getBeansOfType(FileDownloadAccess.class).values();
+        assertEquals(List.of("GROUP_ARTIFACT", "MATERIAL", "SUBMISSION"),
+                policies.stream().map(FileDownloadAccess::contextType).sorted().toList());
     }
 
     @Test

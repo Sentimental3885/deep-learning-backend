@@ -1,0 +1,49 @@
+package com.sentiexception.assignment.service;
+
+import com.sentiexception.assignment.domain.dto.ArtifactDTO;
+import com.sentiexception.assignment.domain.query.ArtifactRow;
+import com.sentiexception.assignment.domain.vo.ArtifactVO;
+import com.sentiexception.assignment.mapper.GroupArtifactMapper;
+import com.sentiexception.common.result.Page;
+import com.sentiexception.file.service.BusinessFileService;
+import com.sentiexception.framework.auth.CurrentUser;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class GroupArtifactService {
+    private final GroupArtifactMapper mapper;
+    private final GroupCourseworkService groups;
+    private final GroupTaskService tasks;
+    private final BusinessFileService files;
+
+    public Page<ArtifactVO> artifacts(long offeringId, long assignmentId, long groupId, int page, int size) {
+        groups.workspace(offeringId, assignmentId, groupId, false, false);
+        long offset = Page.offset(page, size);
+        long total = mapper.countArtifacts(groupId);
+        var items = mapper.findArtifacts(groupId, size, offset).stream().map(this::artifact).toList();
+        return new Page<>(items, total, page, size);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ArtifactVO addArtifact(long offeringId, long assignmentId, long groupId, ArtifactDTO input) {
+        groups.workspace(offeringId, assignmentId, groupId, false, true);
+        GroupTaskService.requireAssignee(tasks.task(groupId, input.taskId()));
+        long user = CurrentUser.require().userId();
+        files.bind(user, List.of(input.uploadId()), Set.of(), attachment -> {});
+        long now = System.currentTimeMillis();
+        long id = mapper.insertArtifact(groupId, input, user, now);
+        return artifact(new ArtifactRow(id, input.taskId(), user, input.uploadId(), now));
+    }
+
+    private ArtifactVO artifact(ArtifactRow row) {
+        return new ArtifactVO(row.id(), row.taskId(), row.uploaderUserId(), files.attachment(row.uploadId()),
+                Instant.ofEpochMilli(row.createdAtMs()));
+    }
+}

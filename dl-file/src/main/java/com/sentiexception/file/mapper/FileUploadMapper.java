@@ -1,8 +1,8 @@
 package com.sentiexception.file.mapper;
 
-import com.sentiexception.file.domain.dto.CompletedUpload;
-import com.sentiexception.file.domain.dto.NewUpload;
-import com.sentiexception.file.domain.entity.FileAsset;
+import com.sentiexception.file.domain.po.FileAssetPO;
+import com.sentiexception.file.domain.po.NewUploadPO;
+import com.sentiexception.file.domain.query.CompletedUploadRow;
 import org.apache.ibatis.annotations.*;
 
 @Mapper
@@ -33,7 +33,7 @@ public interface FileUploadMapper {
             WHERE sha256 = #{sha256} AND file_size = #{fileSize}
             FOR SHARE
             """)
-    FileAsset findAsset(@Param("sha256") String sha256, @Param("fileSize") long fileSize);
+    FileAssetPO findAsset(@Param("sha256") String sha256, @Param("fileSize") long fileSize);
 
     @Insert("""
             INSERT INTO file_asset (object_key, sha256, file_size, mime_type, status)
@@ -48,12 +48,12 @@ public interface FileUploadMapper {
             VALUES (#{userId}, #{assetId}, #{originalFilename}, #{sessionId,jdbcType=CHAR}, 0)
             """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
-    void insertDraft(NewUpload upload);
+    void insertDraft(NewUploadPO upload);
 
     @Select("""
             SELECT id, status, delete_time
             FROM file_upload
             WHERE session_id = #{sessionId} AND user_id = #{userId}
             """)
-    CompletedUpload findCompletedUpload(@Param("sessionId") String sessionId, @Param("userId") long userId);
+    CompletedUploadRow findCompletedUpload(@Param("sessionId") String sessionId, @Param("userId") long userId);
 }

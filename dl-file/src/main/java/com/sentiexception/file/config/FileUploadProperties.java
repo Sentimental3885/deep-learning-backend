@@ -1,9 +1,8 @@
 package com.sentiexception.file.config;
 
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
-
-import java.time.Duration;
 
 @ConfigurationProperties("dl.file.upload")
 public record FileUploadProperties(
