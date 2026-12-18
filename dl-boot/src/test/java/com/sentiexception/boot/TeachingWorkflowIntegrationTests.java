@@ -205,7 +205,17 @@ class TeachingWorkflowIntegrationTests {
         String download = "/api/files/" + file + "/download?contextType=GROUP_ARTIFACT&contextId=" + artifact;
         run(get(download), "peer").andExpect(status().isOk());
         run(get(download), "other").andExpect(status().isNotFound());
+        String artifacts = group + "/artifacts/";
+        run(delete(artifacts + artifact), "peer").andExpect(status().isForbidden());
+        run(delete(artifacts + artifact), "other").andExpect(status().isNotFound());
+        run(delete(otherGroup + "/artifacts/" + artifact), "other").andExpect(status().isNotFound());
+        long extraFile = draft(learner);
+        var extraInput = Map.of("taskId", work, "uploadId", extraFile);
+        long extra = id(body(post(group + "/artifacts"), "learner", extraInput));
         body(put(group + "/leader"), "learner", Map.of("newLeaderUserId", peer)).andExpect(status().isOk());
+        run(delete(artifacts + extra), "learner").andExpect(status().isOk());
+        run(delete(artifacts + extra), "learner").andExpect(status().isNotFound());
+        long replacement = id(body(post(group + "/artifacts"), "learner", extraInput));
         var input = Map.of("clientRequestId", UUID.randomUUID().toString(), "artifactIds", new long[]{artifact});
         body(post(group + "/submission"), "learner", input).andExpect(status().isForbidden());
         long submissionId;
@@ -221,6 +231,10 @@ class TeachingWorkflowIntegrationTests {
             submissionId = one.get(10, TimeUnit.SECONDS);
             assertEquals(submissionId, two.get(10, TimeUnit.SECONDS));
         }
+        run(delete(artifacts + artifact), "peer").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40910));
+        run(delete(artifacts + replacement), "peer").andExpect(status().isOk());
+        run(get(group + "/artifacts"), "learner").andExpect(jsonPath("$.data.total").value(1));
         run(get(group + "/submission"), "learner").andExpect(jsonPath("$.data.id").value(submissionId))
                 .andExpect(jsonPath("$.data.attachments[0].uploadId").value(file));
         run(get(group + "/submission"), "other").andExpect(status().isNotFound());

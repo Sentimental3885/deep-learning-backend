@@ -5,6 +5,8 @@ import com.sentiexception.assignment.domain.po.GroupArtifactPO;
 import com.sentiexception.assignment.domain.query.ArtifactRow;
 import com.sentiexception.assignment.domain.vo.ArtifactVO;
 import com.sentiexception.assignment.mapper.GroupArtifactMapper;
+import com.sentiexception.common.exception.BizCode;
+import com.sentiexception.common.exception.BizException;
 import com.sentiexception.common.result.Page;
 import com.sentiexception.file.service.BusinessFileService;
 import com.sentiexception.framework.context.CurrentUser;
@@ -49,6 +51,24 @@ public class GroupArtifactService {
         mapper.insert(entity);
         long id = entity.getId();
         return artifact(new ArtifactRow(id, input.taskId(), user, input.uploadId(), now));
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void removeArtifact(long offeringId, long assignmentId, long groupId, long artifactId) {
+        var group = groups.workspace(offeringId, assignmentId, groupId, false, true);
+        var artifact = mapper.selectById(artifactId);
+        if (artifact == null || artifact.getGroupId() != groupId) {
+            throw new BizException(BizCode.RESOURCE_NOT_FOUND);
+        }
+        long user = CurrentUser.require().userId();
+        if (artifact.getUploaderUserId() != user) {
+            GroupCourseworkService.requireLeader(group, user);
+        }
+        if (mapper.isSubmitted(artifact.getUploadId())) {
+            throw new BizException(BizCode.BUSINESS_CONFLICT, "该成果已被正式提交引用，无法移除");
+        }
+        mapper.deleteById(artifactId);
+        files.release(artifact.getUploadId());
     }
 
     private ArtifactVO artifact(ArtifactRow row) {

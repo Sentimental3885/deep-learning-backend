@@ -7,6 +7,10 @@
         FROM coursework_group_artifact WHERE group_id = #{groupId}
     </sql>
 
+    <select id="isSubmitted" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM coursework_submission_file WHERE upload_id = #{uploadId})
+    </select>
+
     <select id="countArtifacts" resultType="java.lang.Long">
         SELECT COUNT(*)
         <include refid="ARTIFACTS_SCOPE"/>

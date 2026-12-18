@@ -111,7 +111,10 @@
 | `PATCH /api/academic/offerings/{offeringId}/assignments/{assignmentId}/groups/{groupId}/tasks/{taskId}/status` | 任务负责人 | `{status}` 为 `PENDING` 或 `COMPLETED` | 任务 |
 | `PUT /api/academic/offerings/{offeringId}/assignments/{assignmentId}/groups/{groupId}/leader` | 现任组长 | `{newLeaderUserId}`，必须为本组成员 | 更新后的小组摘要 |
 | `GET, POST /api/academic/offerings/{offeringId}/assignments/{assignmentId}/groups/{groupId}/artifacts` | 同组成员 | GET 分页，POST `{taskId,uploadId}`，任务须由本人负责 | 共享成果页或成果，含 `id,taskId,uploaderUserId,attachment,createdAt` |
+| `DELETE /api/academic/offerings/{offeringId}/assignments/{assignmentId}/groups/{groupId}/artifacts/{artifactId}` | 上传者本人或现任组长，须在本组 | 无请求体，`artifactId` 取共享成果的 `id` | 成功返回 200，`data=null`。普通组员移除他人成果返回 403，跨组或成果不存在返回 404，已被正式提交引用返回 409（`40910`） |
 | `GET, POST /api/academic/offerings/{offeringId}/assignments/{assignmentId}/groups/{groupId}/submission` | GET 同组成员，POST 现任组长 | POST `{clientRequestId,description,uploadIds,artifactIds}`，可从本组共享成果选择最终附件 | 同一份小组正式提交，未提交时 GET 返回 `null` |
+
+移除后，该成果从共享列表消失，不能再用该成果 ID 申请下载。未被其他业务引用的上传记录恢复为上传者的草稿，移除操作不删除原始文件，也不影响其他业务引用。
 
 第一个入组成员在同一事务中成为组长。同一学生每项作业只能加入一个小组，正式提交后锁定成员名单。移交后原组长仍能查看提交，组长权限立即更新。任务改派后状态恢复为 `PENDING`。共享成果和分工进度独立于正式提交。快捷总提交和正式提交页调用同一接口，对 `uploadIds` 和选中的 `artifactIds` 合计应用第 5 节附件规则。全组共享正式提交和已发布的评分。跨组查看成果、任务或文件返回 `404`。
 

@@ -93,6 +93,13 @@ public class GroupCourseworkController {
         return Result.success(artifacts.addArtifact(offeringId, assignmentId, groupId, input));
     }
 
+    @DeleteMapping(GROUP_SCOPE + "/artifacts/{artifactId}")
+    public Result<Void> removeArtifact(@PathVariable long offeringId, @PathVariable long assignmentId,
+                                       @PathVariable long groupId, @PathVariable long artifactId) {
+        artifacts.removeArtifact(offeringId, assignmentId, groupId, artifactId);
+        return Result.ok();
+    }
+
     @GetMapping(GROUP_SCOPE + "/submission")
     public Result<SubmissionVO> submitted(@PathVariable long offeringId, @PathVariable long assignmentId,
                                           @PathVariable long groupId) {

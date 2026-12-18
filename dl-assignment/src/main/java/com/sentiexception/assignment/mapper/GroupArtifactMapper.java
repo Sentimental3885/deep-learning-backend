@@ -12,6 +12,8 @@ public interface GroupArtifactMapper extends BaseMapper<GroupArtifactPO> {
 
     Long countArtifacts(@Param("groupId") long groupId);
 
+    boolean isSubmitted(@Param("uploadId") long uploadId);
+
     List<ArtifactRow> findArtifacts(
             @Param("groupId") long groupId,
             @Param("size") int size,

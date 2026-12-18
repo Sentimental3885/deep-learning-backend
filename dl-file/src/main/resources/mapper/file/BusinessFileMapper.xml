@@ -17,6 +17,9 @@
 
     <update id="release">
         UPDATE file_upload SET status = 0 WHERE id = #{uploadId} AND status = 1
+        AND NOT EXISTS (SELECT 1 FROM academic_material_file WHERE upload_id = #{uploadId})
+        AND NOT EXISTS (SELECT 1 FROM coursework_submission_file WHERE upload_id = #{uploadId})
+        AND NOT EXISTS (SELECT 1 FROM coursework_group_artifact WHERE upload_id = #{uploadId})
     </update>
 
     <update id="deleteDraft">
