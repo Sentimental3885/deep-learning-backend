@@ -1,5 +1,7 @@
 package com.sentiexception.boot;
 
+import com.sentiexception.auth.component.AuthSessionStore;
+import com.sentiexception.auth.component.LoginRateLimiter;
 import com.sentiexception.common.auth.Role;
 import com.sentiexception.framework.auth.AccessTokenAuthenticator;
 import com.sentiexception.framework.context.LoginPrincipal;
@@ -37,6 +39,8 @@ class SchoolManagementTests {
             {"stid":"admin","temporaryPassword":"Temporary-2026"}
             """;
     @MockitoBean private AccessTokenAuthenticator authenticator;
+    @MockitoBean private AuthSessionStore sessions;
+    @MockitoBean private LoginRateLimiter limiter;
     @Autowired private JdbcTemplate db;
     @Autowired private AccountPasswords passwords;
     @Autowired private ObjectMapper json;
@@ -51,6 +55,33 @@ class SchoolManagementTests {
         mvc = MockMvcBuilders.webAppContextSetup(context)
                 .defaultRequest(get("/").header("Authorization", "Bearer SUPER_ADMIN")
                         .contentType(MediaType.APPLICATION_JSON)).build();
+    }
+
+    @Test
+    void loginAndMeReadCurrentStudentProfileWithinSchool() throws Exception {
+        db.update("INSERT INTO `user` (id,school_id,stid,password_hash,role,must_change_password) VALUES (1,1,'2025',?,3,0)",
+                passwords.encode("Temporary-2026"));
+        db.update("INSERT INTO major VALUES (10,1,'网络空间安全')");
+        db.update("INSERT INTO clazz VALUES (20,1,10,'一班')");
+        db.update("INSERT INTO student VALUES (1,'张三',20)");
+        mvc.perform(post("/api/auth/login").content("""
+                {"schoolId":1,"stid":"2025","password":"Temporary-2026"}
+                """)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.name").value("张三"))
+                .andExpect(jsonPath("$.data.user.majorName").value("网络空间安全"))
+                .andExpect(jsonPath("$.data.user.clazzName").value("一班"));
+
+        db.update("UPDATE clazz SET name='二班' WHERE id=20");
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer STUDENT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("张三"))
+                .andExpect(jsonPath("$.data.majorName").value("网络空间安全"))
+                .andExpect(jsonPath("$.data.clazzName").value("二班"));
+
+        db.update("UPDATE clazz SET school_id=2 WHERE id=20");
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer STUDENT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("张三"))
+                .andExpect(jsonPath("$.data.majorName").isEmpty())
+                .andExpect(jsonPath("$.data.clazzName").isEmpty());
     }
 
     @Test

@@ -20,7 +20,7 @@
 | `POST /api/auth/login` | 公开 | `{schoolId,stid,password}` | `{tokenType,accessToken,refreshToken,expiresIn,refreshExpiresIn,user}` |
 | `POST /api/auth/refresh` | 已登录 | Bearer 刷新令牌 | `{tokenType,accessToken,refreshToken,expiresIn,refreshExpiresIn}` |
 | `POST /api/auth/logout` | 已登录 | Bearer 刷新令牌 | `null` |
-| `GET /api/auth/me` | 已登录 | — | `{userId,schoolId,stid,role,mustChangePassword}` |
+| `GET /api/auth/me` | 已登录 | — | `{userId,schoolId,stid,role,mustChangePassword,name,majorName,clazzName}` |
 | `POST /api/auth/change-password` | 已登录 | `{currentPassword,newPassword}` | `null` |
 | `POST /api/system/schools` | 超级管理员 | `{schoolName}` | `{id,schoolName}` |
 | `PUT /api/system/schools/{schoolId}` | 超级管理员 | `{schoolName}` | `{id,schoolName}` |
@@ -30,6 +30,8 @@
 | `POST /api/system/schools/{schoolId}/accounts/import` | 管理员 | 上述创建对象的 JSON 数组，1–100 条 | 账号 ID 数组，与请求顺序一致 |
 | `POST /api/system/schools/{schoolId}/accounts/{userId}/reset-password` | 管理员 | `{temporaryPassword}` | `null` |
 | `PATCH /api/system/schools/{schoolId}/accounts/{userId}/status` | 管理员 | `{status}`，`0` 正常，`1` 禁用 | `null` |
+
+登录响应的 `data.user` 和 `GET /api/auth/me` 的 `data` 均返回教务资料。学生的 `name`、`majorName`、`clazzName` 分别为真实姓名、所在专业和班级名称。教师仅提供姓名，管理员无教务资料。缺失或不适用的字段返回 `null`。资料变更后调用 `/api/auth/me` 即可获取最新值。
 
 `stid` 为学工号，登录失败返回 `40101`，频繁登录返回 `42900`。`user` 和 `/me` 的字段相同，令牌有效期单位为秒。刷新成功后替换整组令牌，旧刷新令牌失效。首次登录或管理员重置后按 `mustChangePassword` 进入改密流程，改密成功后重新登录。新密码和临时密码至少 12 个字符，UTF-8 最长 72 字节。账号创建支持教师、学生两种角色，学生须提供本校班级 ID，教师的 `clazzId` 为空。批量导入在一笔事务内完成。
 

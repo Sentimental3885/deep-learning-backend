@@ -4,6 +4,7 @@ import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.system.domain.model.AccountSnapshot;
 import com.sentiexception.system.domain.query.AccountCredentialsRow;
+import com.sentiexception.system.domain.query.AccountProfileRow;
 import com.sentiexception.system.domain.vo.SchoolOptionVO;
 import com.sentiexception.system.mapper.SchoolMapper;
 import com.sentiexception.system.mapper.UserMapper;
@@ -25,6 +26,11 @@ public class AccountQueryService {
 
     public AccountSnapshot findAccount(long userId) {
         return query(() -> users.findAccount(userId));
+    }
+
+    public AccountProfileRow findProfile(AccountSnapshot account) {
+        var profile = query(() -> users.findProfile(account.userId(), account.schoolId()));
+        return profile == null ? new AccountProfileRow(null, null, null) : profile;
     }
 
     public List<SchoolOptionVO> schoolOptions() {

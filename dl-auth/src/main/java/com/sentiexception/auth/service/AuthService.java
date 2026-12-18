@@ -50,6 +50,7 @@ public class AuthService {
             throw new BizException(BizCode.LOGIN_FAILED);
         }
         var account = credentials.account();
+        var user = UserSummaryVO.from(account, accounts.findProfile(account));
         var now = now();
         var session = new AuthSession(UUID.randomUUID().toString(), account.userId(), account.schoolId(),
                 account.accountRole(), account.authVersion(), account.mustChangePassword(), now.plus(config.sessionTtl()));
@@ -57,7 +58,7 @@ public class AuthService {
         var tokens = tokenPair(session, refresh.value(), now);
         sessions.create(session, now, refresh.hash());
         return new LoginVO(tokens.tokenType(), tokens.accessToken(), tokens.refreshToken(), tokens.expiresIn(),
-                tokens.refreshExpiresIn(), UserSummaryVO.from(account));
+                tokens.refreshExpiresIn(), user);
     }
 
     public TokenPairVO refresh(String rawToken) {
@@ -83,7 +84,7 @@ public class AuthService {
                 || account.mustChangePassword() != principal.mustChangePassword()) {
             throw new BizException(BizCode.SESSION_EXPIRED);
         }
-        return UserSummaryVO.from(account);
+        return UserSummaryVO.from(account, accounts.findProfile(account));
     }
 
     private TokenPairVO tokenPair(AuthSession session, String refreshToken, Instant now) {
