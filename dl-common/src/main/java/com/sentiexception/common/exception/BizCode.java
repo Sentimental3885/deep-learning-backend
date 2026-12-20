@@ -10,6 +10,10 @@ public enum BizCode {
     OK(0, "cga", 200),
 
     INVALID_REQUEST(40000, "请求参数无效", 400),
+    METHOD_NOT_ALLOWED(40500, "请求方法不支持", 405),
+    PAYLOAD_TOO_LARGE(41300, "请求体过大", 413),
+    UNSUPPORTED_MEDIA_TYPE(41500, "请求内容类型不支持", 415),
+    INTERNAL_SERVER_ERROR(50000, "服务器内部错误，请稍后重试", 500),
     AUTH_REQUIRED(40100, "请提供有效的登录凭证", 401),
     LOGIN_FAILED(40101, "学校、学工号或密码无效", 401),
     ACCESS_TOKEN_INVALID(40102, "访问令牌无效", 401),
