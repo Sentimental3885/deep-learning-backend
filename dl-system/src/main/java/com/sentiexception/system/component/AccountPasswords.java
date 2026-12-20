@@ -17,11 +17,15 @@ public class AccountPasswords {
     }
 
     public String encode(String password) {
+        validateNew(password);
+        return BCrypt.hashpw(password, BCrypt.gensalt());
+    }
+
+    public void validateNew(String password) {
         validate(password);
         if (password.codePointCount(0, password.length()) < 12) {
             throw new BizException(BizCode.INVALID_REQUEST, "新密码至少需要 12 个字符");
         }
-        return BCrypt.hashpw(password, BCrypt.gensalt());
     }
 
     private static void validate(String password) {

@@ -3,6 +3,31 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sentiexception.system.mapper.UserMapper">
 
+    <select id="findEmail" resultType="java.lang.String">
+        SELECT email FROM `user` WHERE id = #{userId} AND school_id = #{schoolId}
+    </select>
+
+    <select id="emailExists" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM `user` WHERE school_id = #{schoolId} AND email = #{email})
+    </select>
+
+    <update id="updateEmail">
+        UPDATE `user`
+        SET email = #{email}, email_verified_at = CURRENT_TIMESTAMP
+        <if test="oldEmail != null">, auth_version = auth_version + 1</if>
+        WHERE id = #{userId} AND school_id = #{schoolId} AND auth_version = #{version}
+          AND status = 0 AND must_change_password = 0
+        <choose>
+            <when test="oldEmail == null">AND email IS NULL</when>
+            <otherwise>AND email = #{oldEmail}</otherwise>
+        </choose>
+    </update>
+
+    <insert id="logSecurityAction">
+        INSERT INTO user_security_log (school_id, user_id, operator_id, action, result, ip_address)
+        VALUES (#{schoolId}, #{userId}, #{userId}, #{action}, 1, #{ip})
+    </insert>
+
     <sql id="AccountColumns">
         id AS user_id, school_id, stid, role, status, auth_version, must_change_password
     </sql>
@@ -23,8 +48,25 @@
          FROM `user` WHERE id = #{userId}
     </select>
 
+    <select id="findRecoveryAccount" resultType="com.sentiexception.system.domain.model.AccountSnapshot">
+        SELECT <include refid="AccountColumns"/>
+        FROM `user`
+        WHERE school_id = #{schoolId} AND stid = #{stid} AND status = 0
+          AND email_verified_at IS NOT NULL AND CAST(email AS BINARY) = CAST(#{email} AS BINARY)
+    </select>
+
+    <update id="recoverPassword">
+        UPDATE `user`
+        SET password_hash = #{passwordHash}, password_changed_at = CURRENT_TIMESTAMP,
+            must_change_password = 0, auth_version = auth_version + 1
+        WHERE id = #{account.userId} AND school_id = #{account.schoolId} AND stid = #{account.stid}
+          AND status = 0 AND auth_version = #{account.authVersion}
+          AND email_verified_at IS NOT NULL AND CAST(email AS BINARY) = CAST(#{email} AS BINARY)
+    </update>
+
     <select id="findProfile" resultType="com.sentiexception.system.domain.query.AccountProfileRow">
-        SELECT COALESCE(s.name, t.name) AS name, m.name AS majorName, c.name AS clazzName
+        SELECT COALESCE(s.name, t.name) AS name, m.name AS majorName, c.name AS clazzName,
+               u.email IS NOT NULL AS emailBound
         FROM `user` u
         LEFT JOIN student s ON u.role = 3 AND s.user_id = u.id
         LEFT JOIN teacher t ON u.role = 2 AND t.user_id = u.id

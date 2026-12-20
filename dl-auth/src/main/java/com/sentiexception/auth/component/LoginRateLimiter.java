@@ -24,6 +24,15 @@ public class LoginRateLimiter {
         check(RedisKeys.build("auth", "login", "user", Long.toString(userId)), config.accountAttempts());
     }
 
+    public void checkEmailPassword(long userId) {
+        check(RedisKeys.build("auth", "email", "password", Long.toString(userId)), config.accountAttempts());
+    }
+
+    public void checkRecoveryIp(String remoteAddress, boolean sending) {
+        check(RedisKeys.build("auth", "recovery", sending ? "request" : "reset",
+                RefreshTokenService.hash(remoteAddress)), config.ipAttempts());
+    }
+
     private void check(String key, int limit) {
         try {
             if (redis.incrWithTtl(key, config.loginWindow()) > limit) {

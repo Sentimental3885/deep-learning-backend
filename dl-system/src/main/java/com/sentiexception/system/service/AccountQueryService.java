@@ -28,9 +28,13 @@ public class AccountQueryService {
         return query(() -> users.findAccount(userId));
     }
 
+    public AccountSnapshot findRecoveryAccount(long schoolId, String stid, String email) {
+        return query(() -> users.findRecoveryAccount(schoolId, stid, email));
+    }
+
     public AccountProfileRow findProfile(AccountSnapshot account) {
         var profile = query(() -> users.findProfile(account.userId(), account.schoolId()));
-        return profile == null ? new AccountProfileRow(null, null, null) : profile;
+        return profile == null ? new AccountProfileRow(null, null, null, false) : profile;
     }
 
     public List<SchoolOptionVO> schoolOptions() {

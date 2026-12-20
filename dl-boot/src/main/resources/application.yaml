@@ -1,4 +1,18 @@
 spring:
+  mail:
+    host: ${DL_MAIL_HOST:}
+    port: ${DL_MAIL_PORT:465}
+    username: ${DL_MAIL_USERNAME:}
+    password: ${DL_MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.ssl.enable: ${DL_MAIL_SSL:true}
+      mail.smtp.ssl.checkserveridentity: true
+      mail.smtp.starttls.enable: ${DL_MAIL_STARTTLS:false}
+      mail.smtp.starttls.required: ${DL_MAIL_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   application:
     name: deep-learning-backend
   datasource:
@@ -8,6 +22,10 @@ spring:
     password: ${DL_MYSQL_PASSWORD}
 
 dl:
+  mail:
+    from: ${DL_MAIL_FROM:${DL_MAIL_USERNAME:}}
+  email-code:
+    secret: ${DL_EMAIL_CODE_SECRET:}
   ai:
     deepseek:
       api-key: ${DEEPSEEK_API_KEY:}

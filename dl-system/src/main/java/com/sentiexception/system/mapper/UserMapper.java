@@ -10,6 +10,23 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface UserMapper {
 
+    String findEmail(@Param("userId") long userId, @Param("schoolId") long schoolId);
+
+    boolean emailExists(@Param("schoolId") long schoolId, @Param("email") String email);
+
+    int updateEmail(@Param("userId") long userId, @Param("schoolId") long schoolId,
+                    @Param("version") long version, @Param("oldEmail") String oldEmail,
+                    @Param("email") String email);
+
+    int logSecurityAction(@Param("userId") long userId, @Param("schoolId") long schoolId,
+                       @Param("action") String action, @Param("ip") String ip);
+
+    AccountSnapshot findRecoveryAccount(@Param("schoolId") long schoolId, @Param("stid") String stid,
+                                        @Param("email") String email);
+
+    int recoverPassword(@Param("account") AccountSnapshot account, @Param("email") String email,
+                        @Param("passwordHash") String passwordHash);
+
     Long lockFirstByRole(@Param("role") int role);
 
     AccountCredentialsRow findCredentials(@Param("schoolId") long schoolId, @Param("stid") String stid);

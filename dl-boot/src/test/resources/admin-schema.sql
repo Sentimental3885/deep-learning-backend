@@ -7,6 +7,7 @@ CREATE TABLE `user` (
     school_id BIGINT NOT NULL,
     stid VARCHAR(64) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
+    email VARCHAR(254),
     role TINYINT NOT NULL,
     status TINYINT NOT NULL DEFAULT 0,
     auth_version BIGINT NOT NULL DEFAULT 1,

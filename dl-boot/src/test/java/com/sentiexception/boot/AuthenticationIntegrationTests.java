@@ -2,6 +2,8 @@ package com.sentiexception.boot;
 
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.framework.context.CurrentUser;
+import com.sentiexception.infrastructure.email.HtmlEmailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.sentiexception.infrastructure.redis.RedisClient;
 import com.sentiexception.infrastructure.redis.RedisKeys;
 import com.sentiexception.system.component.AccountPasswords;
@@ -35,6 +37,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -49,6 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.data.redis.database=${DL_AUTH_TEST_REDIS_DATABASE:0}",
         "dl.auth.jwt-secret=MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
         "dl.auth.ip-attempts=1000",
+        "dl.email-code.secret=test-only-email-code-secret-for-integration",
         "dl.amazon.bucket=${DL_S3_TEST_BUCKET:deep-learning-test}",
         "dl.amazon.region=${DL_S3_TEST_REGION:us-east-1}",
         "dl.amazon.endpoint=${DL_S3_TEST_ENDPOINT:}",
@@ -67,6 +71,18 @@ class AuthenticationIntegrationTests {
     @Autowired private ObjectMapper json;
     @Autowired private AccountPasswords passwords;
     @Autowired private RedisClient redis;
+    @MockitoBean private HtmlEmailSender mail;
+
+    private static final String EMAIL = AUTH + "/email";
+    private static final String SECURITY = "/api/system/me/security";
+
+    private String delivered(String recipient) {
+        var html = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(mail, atLeastOnce()).send(eq(recipient), contains("验证码"), html.capture());
+        var matcher = java.util.regex.Pattern.compile(">([0-9]{6})<").matcher(html.getValue());
+        assertTrue(matcher.find());
+        return matcher.group(1);
+    }
 
     private MockMvc mvc;
     private long school;
@@ -95,6 +111,155 @@ class AuthenticationIntegrationTests {
         db.update("INSERT INTO clazz (school_id,major_id,name,enrollment_year) VALUES (?,?,?,?)",
                 school, major, suffix, 2026);
         clazz = db.queryForObject("SELECT id FROM clazz WHERE major_id = ?", Long.class, major);
+    }
+
+    @Test
+    void publicRecoveryConsumesCodeOnceAndInvalidatesEverySession() throws Exception {
+        var first = login(school, stid, PASSWORD);
+        var second = login(school, stid, PASSWORD);
+        String email = "recover-" + student + "@example.org";
+        db.update("UPDATE `user` SET email=?,email_verified_at=NOW() WHERE id IN (?,?)", email, student, otherStudent);
+        requestRecovery(school, stid, " " + email.toUpperCase(java.util.Locale.ROOT) + " ");
+        verify(mail, timeout(5000)).send(eq(email), contains("重置密码"), anyString());
+        String code = delivered(email);
+        failure(reset(otherSchool, email, code, NEW_PASSWORD), BizCode.EMAIL_CODE_INVALID);
+        failure(reset(school, email, wrong(code), NEW_PASSWORD), BizCode.EMAIL_CODE_INVALID);
+        failure(reset(school, email, code, "short"), BizCode.INVALID_REQUEST);
+        mvc.perform(get(AUTH + "/me").headers(bearer(first.access()))).andExpect(status().isOk());
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var a = pool.submit(() -> reset(school, email, code, NEW_PASSWORD));
+            var b = pool.submit(() -> reset(school, email, code, NEW_PASSWORD));
+            var one = a.get();
+            var two = b.get();
+            boolean won = one.andReturn().getResponse().getStatus() == 200;
+            data((won ? one : two).andExpect(header().string("Cache-Control", "no-store")));
+            failure(won ? two : one, BizCode.EMAIL_CODE_INVALID);
+        }
+        failure(reset(school, email, code, NEW_PASSWORD), BizCode.EMAIL_CODE_INVALID);
+        failure(mvc.perform(get(AUTH + "/me").headers(bearer(first.access()))), BizCode.SESSION_EXPIRED);
+        failure(refresh(second.refresh()), BizCode.SESSION_EXPIRED);
+        failure(loginRequest(school, stid, PASSWORD), BizCode.LOGIN_FAILED);
+        login(school, stid, NEW_PASSWORD);
+        login(otherSchool, stid, PASSWORD);
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM user_security_log WHERE user_id=? AND action='RESET_PASSWORD'",
+                Integer.class, student));
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM `user` WHERE id=? AND password_changed_at IS NOT NULL AND auth_version=1",
+                Integer.class, student));
+    }
+
+    @Test
+    void recoveryHidesUnknownUnboundDisabledAndMismatchedAccounts() throws Exception {
+        String email = "disabled-" + student + "@example.org";
+        db.update("UPDATE `user` SET email=?,email_verified_at=NOW(),status=1 WHERE id=?", email, student);
+        String reply = requestRecovery(school, stid, email);
+        assertEquals(reply, requestRecovery(school, "unknown", email));
+        assertEquals(reply, requestRecovery(school, adminStid, email));
+        assertEquals(reply, requestRecovery(otherSchool, stid, email));
+        failure(reset(school, email, "012345", NEW_PASSWORD), BizCode.EMAIL_CODE_INVALID);
+        verify(mail, after(400).never()).send(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void passwordVersionChangeInvalidatesAnOutstandingCodeAndFreshResetClearsForcedChange() throws Exception {
+        String email = "version-" + student + "@example.org";
+        db.update("UPDATE `user` SET email=?,email_verified_at=NOW() WHERE id=?", email, student);
+        String reply = requestRecovery(school, stid, email);
+        verify(mail, timeout(5000)).send(eq(email), contains("重置密码"), anyString());
+        String old = delivered(email);
+        var administrator = login(school, adminStid, PASSWORD);
+        data(send(post(accounts(school) + "/" + student + "/reset-password"), administrator.access(),
+                Map.of("temporaryPassword", "Temporary-Pass-2026")));
+        failure(reset(school, email, old, NEW_PASSWORD), BizCode.EMAIL_CODE_INVALID);
+        assertEquals(reply, requestRecovery(school, stid, "wrong@example.org"));
+        assertEquals(reply, requestRecovery(school, stid, email));
+        verify(mail, timeout(5000).times(2)).send(eq(email), contains("重置密码"), anyString());
+        data(reset(school, email, delivered(email), NEW_PASSWORD));
+        loginRequest(school, stid, NEW_PASSWORD).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.mustChangePassword").value(false));
+    }
+
+    private String requestRecovery(long schoolId, String id, String email) throws Exception {
+        var reply = mvc.perform(post(AUTH + "/forgot-password/code").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(Map.of("schoolId", schoolId, "stid", id, "email", email))))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.code").value(0)).andReturn().getResponse();
+        return json.readTree(reply.getContentAsByteArray()).path("msg").asString();
+    }
+
+    private ResultActions reset(long schoolId, String email, String code, String password) throws Exception {
+        return mvc.perform(post(AUTH + "/reset-password").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("schoolId", schoolId, "stid", stid, "email", email,
+                        "code", code, "newPassword", password))));
+    }
+
+    @Test
+    void bindsAndChangesEmailWithBothInboxesAndRevokesAllSessions() throws Exception {
+        var first = login(school, stid, PASSWORD);
+        var second = login(school, stid, PASSWORD);
+        var token = first.access();
+        String old = "alice@example.org";
+        String next = "bob@example.org";
+        failure(mvc.perform(get(SECURITY)), BizCode.AUTH_REQUIRED);
+        mvc.perform(get(SECURITY).headers(bearer(token))).andExpect(jsonPath("$.data.emailBound").value(false));
+        failure(send(post(EMAIL + "/change/old-code"), token, Map.of("currentPassword", PASSWORD)), BizCode.EMAIL_NOT_BOUND);
+        failure(send(post(EMAIL + "/bind/code"), token, Map.of("currentPassword", "incorrect", "email", old)), BizCode.LOGIN_FAILED);
+        verifyNoInteractions(mail);
+        data(send(post(EMAIL + "/bind/code"), token, Map.of("currentPassword", PASSWORD, "email", " Alice@Example.org ")));
+        String code = delivered(old);
+        var proof = Map.of("email", old, "code", code);
+        failure(send(post(EMAIL + "/bind"), second.access(), proof), BizCode.EMAIL_CODE_INVALID);
+        failure(send(post(EMAIL + "/bind"), token, Map.of("email", next, "code", code)), BizCode.EMAIL_CODE_INVALID);
+        data(send(post(EMAIL + "/bind"), token, proof));
+        failure(send(post(EMAIL + "/bind"), token, proof), BizCode.EMAIL_ALREADY_BOUND);
+        mvc.perform(get(AUTH + "/me").headers(bearer(token))).andExpect(jsonPath("$.data.emailBound").value(true));
+        mvc.perform(get(SECURITY).headers(bearer(token))).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.data.maskedEmail").value("a***@example.org"));
+        data(send(post(EMAIL + "/change/old-code"), token, Map.of("currentPassword", PASSWORD)));
+        String original = delivered(old);
+        failure(send(post(EMAIL + "/change/new-code"), token, Map.of("oldCode", original, "email", old)), BizCode.EMAIL_UNCHANGED);
+        failure(send(post(EMAIL + "/change/new-code"), token, Map.of("oldCode", wrong(original), "email", next)), BizCode.EMAIL_CODE_INVALID);
+        verify(mail, never()).send(eq(next), anyString(), anyString());
+        data(send(post(EMAIL + "/change/new-code"), token, Map.of("oldCode", original, "email", next)));
+        String replacement = delivered(next);
+        failure(send(put(EMAIL), token, Map.of("code", wrong(replacement), "email", next)), BizCode.EMAIL_CODE_INVALID);
+        assertEquals(old, db.queryForObject("SELECT email FROM `user` WHERE id=?", String.class, student));
+        data(send(put(EMAIL), token, Map.of("code", replacement, "email", next)));
+        verify(mail).send(eq(old), contains("换绑成功"), anyString());
+        failure(mvc.perform(get(SECURITY).headers(bearer(token))), BizCode.SESSION_EXPIRED);
+        failure(refresh(second.refresh()), BizCode.SESSION_EXPIRED);
+        var fresh = login(school, stid, PASSWORD);
+        mvc.perform(get(SECURITY).headers(bearer(fresh.access()))).andExpect(jsonPath("$.data.maskedEmail").value("b***@example.org"));
+        assertEquals(List.of("BIND_EMAIL", "CHANGE_EMAIL"), db.queryForList(
+                "SELECT action FROM user_security_log WHERE user_id=? ORDER BY id", String.class, student));
+    }
+
+    private static String wrong(String code) {
+        return code.equals("000000") ? "111111" : "000000";
+    }
+
+    @Test
+    void emailUniquenessIsSchoolScopedEvenWhenTwoAccountsRace() throws Exception {
+        String email = "race@example.org";
+        var request = Map.of("currentPassword", PASSWORD, "email", email);
+        var learner = login(school, stid, PASSWORD);
+        var manager = login(school, adminStid, PASSWORD);
+        data(send(post(EMAIL + "/bind/code"), learner.access(), request));
+        var one = Map.of("email", email, "code", delivered(email));
+        data(send(post(EMAIL + "/bind/code"), manager.access(), request));
+        var two = Map.of("email", email, "code", delivered(email));
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var a = pool.submit(() -> send(post(EMAIL + "/bind"), learner.access(), one));
+            var b = pool.submit(() -> send(post(EMAIL + "/bind"), manager.access(), two));
+            var first = a.get();
+            var second = b.get();
+            boolean won = first.andReturn().getResponse().getStatus() == 200;
+            data(won ? first : second);
+            failure(won ? second : first, BizCode.EMAIL_IN_USE);
+        }
+        var other = login(otherSchool, stid, PASSWORD);
+        data(send(post(EMAIL + "/bind/code"), other.access(), request));
+        data(send(post(EMAIL + "/bind"), other.access(), Map.of("email", email, "code", delivered(email))));
+        assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM `user` WHERE email=? AND email_verified_at IS NOT NULL", Integer.class, email));
     }
 
     @Test

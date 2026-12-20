@@ -32,7 +32,7 @@
 ### 阶段 0．工程基线
 
 - 开发环境使用本机 MySQL 和远程 Redis，连接配置见 [application-dev.yaml](../dl-boot/src/main/resources/application-dev.yaml)。使用 JDK 21 和 Maven 构建，并在测试环境验证 MySQL、Redis 和 S3。记录启动命令、迁移顺序及演示账号。
-- 空库执行一次 [db.sql](../db.sql)，其中已包含 001–006 的结构。阶段 2 的存量库依次执行 [005 小组作业迁移](migrations/005_group_coursework.sql) 和 [006 学习中心与互动迁移](migrations/006_learning_interaction.sql)。更早的库按顺序补齐 [001](migrations/001_account_authentication.sql)、[002](migrations/002_ai_conversations.sql)、[003](migrations/003_academic.sql) 和 [004](migrations/004_individual_coursework.sql) 中缺失的结构。
+- 空库执行一次 [db.sql](../db.sql)，其中已包含 001–007 的结构。阶段 2 的存量库依次执行 [005 小组作业迁移](migrations/005_group_coursework.sql)、[006 学习中心与互动迁移](migrations/006_learning_interaction.sql) 和 [007 账号安全迁移](migrations/007_account_security.sql)。更早的库按顺序补齐 [001](migrations/001_account_authentication.sql)、[002](migrations/002_ai_conversations.sql)、[003](migrations/003_academic.sql) 和 [004](migrations/004_individual_coursework.sql) 中缺失的结构。
 - **验收**。空库可初始化，已有库可升级，后端可启动。执行 `mvn -pl dl-boot -am verify`，配置 `DL_AUTH_TEST_JDBC_URL` 及对应 MySQL、Redis 测试参数后确认认证集成测试实际执行。用测试桶完成一次 S3 直传和确认。
 
 在项目根目录执行 `mvn -pl dl-boot -am package`，再执行 `java -jar dl-boot/target/dl-boot-0.0.1.jar --spring.profiles.active=dev`。按 [环境变量示例](../.env.example) 为启动进程注入本机 MySQL、远程 Redis、JWT 和对象存储配置。将 S3 测试桶的跨域规则设为允许前端来源发起 PUT 和 GET。
@@ -87,7 +87,7 @@
 
 | 规则 | 当前计划采用的口径 | 最迟确认时点 |
 | --- | --- | --- |
-| 管理员和教师的职责 | 学校管理员维护本校组织、账号及教务配置，教师操作本人授课实例。忘记密码走管理员重置流程，自助找回待确认 | 阶段 1 开工前 |
+| 管理员和教师的职责 | 学校管理员维护本校组织、账号及教务配置，教师操作本人授课实例。已绑定邮箱的用户可自助重置密码，无法收信的师生可联系管理员 | 阶段 1 开工前 |
 | 作业截止、附件与评分 | 暂按截止后拒绝提交、正式提交锁定、每件附件默认 20 MB。迟交、退回重交和评分修订待确认 | 阶段 2 实现前 |
 | 建组、入组和总提交 | 暂按教师建组和添加成员，组长及教师可建任务。学生自助入组和正式提交页入口待确认 | 阶段 3 实现前 |
 | 搜索、答疑、论坛与题库 | 搜索先覆盖可访问的课程和已发布作业。答疑暂按课程内可见，论坛支持展示和管理员录入，题库提供题量及知识点。进一步的可见范围、发帖评论、做题计分和外刊学习助手待确认 | 对应模块联调前 |

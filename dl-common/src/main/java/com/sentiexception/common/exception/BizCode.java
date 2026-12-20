@@ -27,6 +27,13 @@ public enum BizCode {
     ACCOUNT_CHANGED(40907, "账号状态已变化，请重试", 409),
     LOGIN_RATE_LIMITED(42900, "登录尝试过于频繁，请稍后重试", 429),
     AUTH_UNAVAILABLE(50300, "身份认证暂不可用", 503),
+    EMAIL_CODE_INVALID(40020, "验证码无效或已过期", 400),
+    EMAIL_CODE_LIMITED(42901, "验证码发送过于频繁，请稍后重试", 429),
+    EMAIL_CODE_UNAVAILABLE(50305, "邮箱验证暂不可用", 503),
+    EMAIL_ALREADY_BOUND(40940, "已绑定邮箱，请使用换绑流程", 409),
+    EMAIL_NOT_BOUND(40941, "请先绑定邮箱", 409),
+    EMAIL_IN_USE(40942, "该邮箱在本校已被使用", 409),
+    EMAIL_UNCHANGED(40021, "新邮箱不能与原邮箱相同", 400),
 
     FILE_UPLOAD_INVALID_REQUEST(40001, "文件上传参数无效", 400),
     FILE_UPLOAD_SESSION_INVALID(40401, "无效的上传会话 ID", 404),

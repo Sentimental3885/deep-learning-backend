@@ -17,7 +17,23 @@ docker compose ps
 
 后端默认通过 `http://127.0.0.1:8080` 访问。修改 `DL_BACKEND_PORT` 可以避开宿主机端口冲突。需要从另一台机器直连时，可将 `DL_BACKEND_BIND` 设为 `0.0.0.0`。公网部署可由宿主机的 HTTPS 反向代理转发到默认监听地址。MySQL 和 Redis 使用 Compose 内部网络，分别将数据写入 `mysql-data` 和 `redis-data`，Redis 开启 AOF 持久化。
 
-MySQL 首次使用空数据卷时创建 `DL_MYSQL_DATABASE` 指定的库，并执行 [db.sql](../db.sql)。该脚本已包含 001–006 的表结构。MySQL 完成初始化且 Redis 可以通过认证后，Compose 才启动后端。对已有数据库，请先备份，再根据实际表结构补齐缺失的 [迁移](migrations/)，应用的启停和重建可以复用现有数据卷。
+MySQL 首次使用空数据卷时创建 `DL_MYSQL_DATABASE` 指定的库，并执行 [db.sql](../db.sql)。该脚本已包含 001–007 的表结构。MySQL 完成初始化且 Redis 可以通过认证后，Compose 才启动后端。对已有数据库，请先备份，再根据实际表结构补齐缺失的 [迁移](migrations/)，应用的启停和重建可以复用现有数据卷。
+
+### 邮箱验证码
+
+已完成 006 的存量库单独执行一次 [007 账号安全迁移](migrations/007_account_security.sql)。原账号无需回填邮箱或个人资料。新库直接使用 db.sql，勿重复运行迁移。
+
+在环境变量中设置以下参数，Compose 已转发这些配置。
+
+- `DL_MAIL_HOST`、`DL_MAIL_USERNAME`、`DL_MAIL_PASSWORD`、`DL_MAIL_FROM` 分别填写 SMTP 主机、登录名、授权码和服务商允许的发件邮箱。请勿提交真实凭据。
+- 默认使用 465 端口和隐式 TLS。使用 587 端口时同时设置 `DL_MAIL_PORT=587`、`DL_MAIL_SSL=false` 和 `DL_MAIL_STARTTLS=true`。两种加密方式只能选择一种。
+- `DL_EMAIL_CODE_SECRET` 使用独立的随机密钥，例如用 `openssl rand -base64 32` 生成。多实例共用，轮换后旧验证码失效。留空时原有登录仍然可用，验证码服务拒绝调用。
+
+部署前先升级到 007。登录和个人摘要查询已读取邮箱绑定状态。已登录用户可以使用[邮箱绑定与换绑接口](api.md#邮箱绑定与换绑)。[忘记密码](api.md#忘记密码与验证码重置)无需登录，发码申请由进程内有界线程池异步处理。受理成功不保证邮件送达，服务重启时未完成的请求需重新申请。联调时检查实际收件及后台发信失败日志。
+
+验证码按用途、学校、用户 ID、认证版本和目标邮箱隔离，绑定与换绑额外校验登录会话。EmailVerificationService.send 发送邮件，verifyAndConsume 原子校验并消费。账号更新在事务内检查版本和有效状态，并写入安全操作日志。
+
+默认六位数字，300 秒有效，60 秒冷却，累计错误 5 次失效。跨用途共用邮箱和 IP 的一小时计数窗口，分别上限 10、30 次。发送失败解除本次冷却并撤销本次验证码，保留小时计数。参数对应 `dl.email-code` 下的 `ttl-seconds`、`cooldown-seconds`、`attempts`、`email-hourly-limit`、`ip-hourly-limit`。Redis 脚本使用单机多键操作。设置 `DL_EMAIL_TEST_REDIS_PORT` 指向本机隔离、免密 Redis 后执行 Maven test 可启用验证码集成测试。邮件测试不会外发邮件。
 
 ### 使用已有的 MySQL 或 Redis
 

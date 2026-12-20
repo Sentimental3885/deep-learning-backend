@@ -6,6 +6,7 @@ import com.sentiexception.common.exception.BizException;
 import com.sentiexception.framework.context.LoginPrincipal;
 import com.sentiexception.system.component.AccountPasswords;
 import com.sentiexception.system.domain.dto.CreateAccountDTO;
+import com.sentiexception.system.domain.model.AccountSnapshot;
 import com.sentiexception.system.domain.po.NewAccountPO;
 import com.sentiexception.system.mapper.SchoolMapper;
 import com.sentiexception.system.mapper.UserMapper;
@@ -60,9 +61,40 @@ public class AccountManagementService {
         }
     }
 
+    public void validateNewPassword(String password) {
+        passwords.validateNew(password);
+    }
+
+    @Transactional
+    public void recoverPassword(AccountSnapshot account, String email, String newPassword, String ip) {
+        var credentials = users.findCredentials(account.schoolId(), account.stid());
+        if (credentials == null || credentials.userId() != account.userId()
+                || credentials.authVersion() != account.authVersion()) {
+            throw new BizException(BizCode.EMAIL_CODE_INVALID);
+        }
+        if (passwords.matches(newPassword, credentials.passwordHash())) {
+            throw new BizException(BizCode.INVALID_REQUEST, "新密码必须不同于当前密码，请重新获取验证码");
+        }
+        if (users.recoverPassword(account, email, passwords.encode(newPassword)) != 1) {
+            throw new BizException(BizCode.EMAIL_CODE_INVALID);
+        }
+        users.logSecurityAction(account.userId(), account.schoolId(), "RESET_PASSWORD", ip);
+    }
+
     public void changePassword(LoginPrincipal principal, String currentPassword, String newPassword) {
+        verifyPassword(principal, currentPassword);
+        if (currentPassword.equals(newPassword)) {
+            throw new BizException(BizCode.INVALID_REQUEST, "新密码必须不同于当前密码");
+        }
+        if (users.changePassword(principal.userId(), principal.authVersion(), passwords.encode(newPassword)) == 0) {
+            throw new BizException(BizCode.ACCOUNT_CHANGED);
+        }
+    }
+
+    public void verifyPassword(LoginPrincipal principal, String currentPassword) {
         var account = users.findAccount(principal.userId());
-        if (account == null || !account.enabled() || account.authVersion() != principal.authVersion()) {
+        if (account == null || !account.enabled() || account.schoolId() != principal.schoolId()
+                || account.authVersion() != principal.authVersion()) {
             throw new BizException(BizCode.SESSION_EXPIRED);
         }
         var credentials = users.findCredentials(account.schoolId(), account.stid());
@@ -72,12 +104,6 @@ public class AccountManagementService {
         }
         if (!passwords.matches(currentPassword, credentials.passwordHash())) {
             throw new BizException(BizCode.LOGIN_FAILED);
-        }
-        if (currentPassword.equals(newPassword)) {
-            throw new BizException(BizCode.INVALID_REQUEST, "新密码必须不同于当前密码");
-        }
-        if (users.changePassword(account.userId(), account.authVersion(), passwords.encode(newPassword)) == 0) {
-            throw new BizException(BizCode.ACCOUNT_CHANGED);
         }
     }
 
