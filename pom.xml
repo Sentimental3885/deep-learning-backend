@@ -28,6 +28,7 @@
         <module>dl-interaction</module>
         <module>dl-assignment</module>
         <module>dl-learning</module>
+        <module>dl-statistics</module>
         <module>dl-boot</module>
     </modules>
 
@@ -45,6 +46,11 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>com.sentiexception</groupId>
+                <artifactId>dl-statistics</artifactId>
+                <version>${revision}</version>
+            </dependency>
 
             <dependency>
                 <groupId>org.springframework.boot</groupId>

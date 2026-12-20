@@ -261,3 +261,19 @@
 5. **AI 助手**。用快捷问题开启新会话，继续追问后从历史恢复，验证同 UUID 的错误重试与成功重放，并用第二个学生验证会话隔离。
 
 文档未明确的迟交与重交方式、评分修订、学生自助分组、课程问题的进一步可见范围、论坛学生发帖和评论、题库答题与自动计分、外刊学习助手，以及 AI 历史保留周期，仍需产品确认。搜索范围和论坛管理员录入是当前联调设计。
+
+
+## 11. 超级管理员系统总览
+
+以下接口全部仅限 `SUPER_ADMIN`。
+
+| 接口 | 功能 |
+| --- | --- |
+| `GET /api/admin/dashboard/overview` | 核心指标，支持学校筛选 |
+| `GET /api/admin/dashboard/trends` | 按北京时间分日的业务趋势 |
+| `GET /api/admin/dashboard/distributions` | 用户、作业和批改状态分布 |
+| `GET /api/admin/dashboard/schools` | 学校业务规模排行与分页 |
+| `GET /api/admin/dashboard/resources` | 文件容量和 AI 使用统计 |
+| `GET /api/admin/dashboard/runtime` | JVM、依赖健康与请求监控 |
+
+字段、统计口径、分页与筛选、响应示例、监控窗口及部署步骤见 [超级管理员仪表盘接口](admin-dashboard-api.md)。已有数据库需执行一次 [008_admin_dashboard.sql](migrations/008_admin_dashboard.sql)，新库 `db.sql` 已包含对应索引。

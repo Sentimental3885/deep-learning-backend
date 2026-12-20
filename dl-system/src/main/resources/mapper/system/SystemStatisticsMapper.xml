@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.system.mapper.SystemStatisticsMapper">
+
+<select id="schoolExists" resultType="boolean">SELECT COUNT(*) > 0 FROM school WHERE id = #{schoolId}</select>
+<select id="schools" resultType="com.sentiexception.system.domain.vo.SchoolOptionVO">
+ SELECT id, school_name FROM school ORDER BY id
+</select>
+<select id="summary" resultType="com.sentiexception.common.domain.query.MetricCount">
+ SELECT 'schoolCount' metric, COUNT(*) count FROM school s WHERE 1=1 <if test="schoolId != null">AND s.id = #{schoolId}</if>
+ UNION ALL
+ SELECT 'userCount', COUNT(*) FROM `user` u WHERE 1=1 <if test="schoolId != null">AND u.school_id = #{schoolId}</if>
+ UNION ALL
+ SELECT CONCAT('role', u.role), COUNT(*) FROM `user` u WHERE 1=1 <if test="schoolId != null">AND u.school_id = #{schoolId}</if> GROUP BY u.role
+ UNION ALL
+ SELECT CONCAT('status', u.status), COUNT(*) FROM `user` u WHERE 1=1 <if test="schoolId != null">AND u.school_id = #{schoolId}</if> GROUP BY u.status
+</select>
+<select id="schoolMetrics" resultType="com.sentiexception.common.domain.query.SchoolMetricCount">
+ SELECT school_id, 'userCount' metric, COUNT(*) count FROM `user` GROUP BY school_id
+</select>
+<select id="trends" resultType="com.sentiexception.common.domain.query.DayMetricCount">
+ SELECT FLOOR(TIMESTAMPDIFF(SECOND, #{start}, u.create_time) / 86400) day_index, 'newUsers' metric, COUNT(*) count
+ FROM `user` u WHERE u.create_time >= #{start} AND u.create_time &lt; #{end} <if test="schoolId != null">AND u.school_id = #{schoolId}</if>
+ GROUP BY day_index
+</select>
+</mapper>

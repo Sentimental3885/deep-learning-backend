@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.assignment.mapper.AssignmentStatisticsMapper">
+
+<select id="summary" resultType="com.sentiexception.common.domain.query.MetricCount">
+ SELECT 'assignmentCount' metric, COUNT(*) count FROM coursework_assignment a JOIN academic_offering o ON o.id=a.offering_id JOIN academic_course c ON c.id=o.course_id WHERE a.published_at_ms IS NOT NULL <if test="schoolId != null">AND c.school_id = #{schoolId}</if>
+ UNION ALL
+ SELECT CONCAT('assignment', a.type), COUNT(*) FROM coursework_assignment a JOIN academic_offering o ON o.id=a.offering_id JOIN academic_course c ON c.id=o.course_id
+ WHERE a.published_at_ms IS NOT NULL <if test="schoolId != null">AND c.school_id = #{schoolId}</if> GROUP BY a.type
+ UNION ALL
+ SELECT 'submissionCount', COUNT(*) FROM coursework_submission s JOIN coursework_assignment a ON a.id=s.assignment_id
+ JOIN academic_offering o ON o.id=a.offering_id JOIN academic_course c ON c.id=o.course_id WHERE a.published_at_ms IS NOT NULL <if test="schoolId != null">AND c.school_id = #{schoolId}</if>
+ UNION ALL
+ SELECT CONCAT('submission', a.type), COUNT(*) FROM coursework_submission s JOIN coursework_assignment a ON a.id=s.assignment_id
+ JOIN academic_offering o ON o.id=a.offering_id JOIN academic_course c ON c.id=o.course_id
+ WHERE a.published_at_ms IS NOT NULL <if test="schoolId != null">AND c.school_id = #{schoolId}</if> GROUP BY a.type
+ UNION ALL
+ SELECT CASE WHEN g.submission_id IS NULL THEN 'ungraded'
+             WHEN g.published_at_ms IS NULL THEN 'gradedUnpublished' ELSE 'gradePublished' END metric,
+ COUNT(*) count FROM coursework_submission s JOIN coursework_assignment a ON a.id=s.assignment_id
+ JOIN academic_offering o ON o.id=a.offering_id JOIN academic_course c ON c.id=o.course_id LEFT JOIN coursework_grade g ON g.submission_id=s.id
+ WHERE a.published_at_ms IS NOT NULL <if test="schoolId != null">AND c.school_id = #{schoolId}</if>
+ GROUP BY CASE WHEN g.submission_id IS NULL THEN 'ungraded'
+               WHEN g.published_at_ms IS NULL THEN 'gradedUnpublished' ELSE 'gradePublished' END
+</select>
+<select id="trends" resultType="com.sentiexception.common.domain.query.DayMetricCount">
+ SELECT FLOOR((a.published_at_ms - #{fromMs}) / 86400000) day_index, 'publishedAssignments' metric, COUNT(*) count
+ FROM coursework_assignment a JOIN academic_offering o ON o.id=a.offering_id JOIN academic_course c ON c.id=o.course_id WHERE a.published_at_ms >= #{fromMs} AND a.published_at_ms &lt; #{toMs} <if test="schoolId != null">AND c.school_id = #{schoolId}</if>
+ GROUP BY day_index
+ UNION ALL
+ SELECT FLOOR((s.submitted_at_ms - #{fromMs}) / 86400000) day_index, 'submissions' metric, COUNT(*) count
+ FROM coursework_submission s JOIN coursework_assignment a ON a.id=s.assignment_id
+ JOIN academic_offering o ON o.id=a.offering_id JOIN academic_course c ON c.id=o.course_id WHERE a.published_at_ms IS NOT NULL AND s.submitted_at_ms >= #{fromMs}
+ AND s.submitted_at_ms &lt; #{toMs} <if test="schoolId != null">AND c.school_id = #{schoolId}</if>
+ GROUP BY day_index
+</select>
+<select id="schoolMetrics" resultType="com.sentiexception.common.domain.query.SchoolMetricCount">
+ SELECT c.school_id, 'assignmentCount' metric, COUNT(*) count FROM coursework_assignment a JOIN academic_offering o ON o.id=a.offering_id JOIN academic_course c ON c.id=o.course_id
+ WHERE a.published_at_ms IS NOT NULL GROUP BY c.school_id
+ UNION ALL
+ SELECT c.school_id, 'submissionCount', COUNT(*) FROM coursework_submission s JOIN coursework_assignment a ON a.id=s.assignment_id
+ JOIN academic_offering o ON o.id=a.offering_id JOIN academic_course c ON c.id=o.course_id
+ WHERE a.published_at_ms IS NOT NULL GROUP BY c.school_id
+</select>
+</mapper>

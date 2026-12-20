@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.file.mapper.FileStatisticsMapper">
+
+<select id="summary" resultType="com.sentiexception.common.domain.query.MetricCount">
+ SELECT 'uploadCount' metric, COUNT(*) count FROM file_upload f JOIN file_asset a ON a.id=f.asset_id
+ WHERE f.status IN (0,1) AND a.status=0
+ <if test="schoolId != null">AND EXISTS (SELECT 1 FROM `user` u WHERE u.id=f.user_id AND u.school_id=#{schoolId})</if>
+ UNION ALL SELECT 'assetCount', COUNT(*) FROM file_asset a WHERE a.status=0
+ <if test="schoolId != null">
+ AND EXISTS (SELECT 1 FROM file_upload f JOIN `user` u ON u.id=f.user_id
+ WHERE f.asset_id=a.id AND f.status IN (0,1) AND u.school_id=#{schoolId})
+ </if>
+ UNION ALL SELECT 'storageBytes', COALESCE(SUM(a.file_size),0) FROM file_asset a WHERE a.status=0
+ <if test="schoolId != null">
+ AND EXISTS (SELECT 1 FROM file_upload f JOIN `user` u ON u.id=f.user_id
+ WHERE f.asset_id=a.id AND f.status IN (0,1) AND u.school_id=#{schoolId})
+ </if>
+</select>
+<select id="types" resultType="com.sentiexception.common.domain.query.MetricCount">
+ SELECT CASE WHEN a.mime_type LIKE 'image/%' THEN 'IMAGE'
+ WHEN a.mime_type LIKE 'video/%' THEN 'VIDEO' WHEN a.mime_type LIKE 'audio/%' THEN 'AUDIO'
+ WHEN a.mime_type='application/pdf' OR a.mime_type LIKE '%word%' OR a.mime_type LIKE '%excel%'
+ OR a.mime_type LIKE '%spreadsheet%' OR a.mime_type LIKE '%presentation%' OR a.mime_type LIKE '%powerpoint%'
+ OR a.mime_type LIKE 'text/%' THEN 'DOCUMENT' ELSE 'OTHER' END metric, COUNT(*) count FROM file_upload f JOIN file_asset a ON a.id=f.asset_id
+ WHERE f.status IN (0,1) AND a.status=0
+ <if test="schoolId != null">AND EXISTS (SELECT 1 FROM `user` u WHERE u.id=f.user_id AND u.school_id=#{schoolId})</if> GROUP BY CASE WHEN a.mime_type LIKE 'image/%' THEN 'IMAGE'
+ WHEN a.mime_type LIKE 'video/%' THEN 'VIDEO' WHEN a.mime_type LIKE 'audio/%' THEN 'AUDIO'
+ WHEN a.mime_type='application/pdf' OR a.mime_type LIKE '%word%' OR a.mime_type LIKE '%excel%'
+ OR a.mime_type LIKE '%spreadsheet%' OR a.mime_type LIKE '%presentation%' OR a.mime_type LIKE '%powerpoint%'
+ OR a.mime_type LIKE 'text/%' THEN 'DOCUMENT' ELSE 'OTHER' END
+</select>
+</mapper>

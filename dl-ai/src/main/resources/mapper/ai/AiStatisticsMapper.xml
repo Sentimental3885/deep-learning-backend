@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sentiexception.ai.mapper.AiStatisticsMapper">
+
+<select id="summary" resultType="com.sentiexception.common.domain.query.MetricCount">
+ SELECT t.status metric, COUNT(*) count FROM ai_turn t JOIN ai_conversation v ON v.id=t.conversation_id
+ WHERE 1=1 <if test="schoolId != null">AND EXISTS (SELECT 1 FROM `user` u WHERE u.id=v.user_id AND u.school_id=#{schoolId})</if> GROUP BY t.status
+</select>
+<select id="trends" resultType="com.sentiexception.common.domain.query.DayMetricCount">
+ SELECT FLOOR((t.created_at_ms - #{fromMs}) / 86400000) day_index, 'aiTurns' metric, COUNT(*) count
+ FROM ai_turn t JOIN ai_conversation v ON v.id=t.conversation_id
+ WHERE 1=1 <if test="schoolId != null">AND EXISTS (SELECT 1 FROM `user` u WHERE u.id=v.user_id AND u.school_id=#{schoolId})</if> AND t.created_at_ms >= #{fromMs} AND t.created_at_ms &lt; #{toMs}
+ GROUP BY day_index
+</select>
+</mapper>
