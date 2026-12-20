@@ -66,8 +66,9 @@
 
     <select id="findProfile" resultType="com.sentiexception.system.domain.query.AccountProfileRow">
         SELECT COALESCE(s.name, t.name) AS name, m.name AS majorName, c.name AS clazzName,
-               u.email IS NOT NULL AS emailBound
+               u.email IS NOT NULL AS emailBound, p.nickname, p.avatar_upload_id
         FROM `user` u
+        LEFT JOIN user_profile p ON p.user_id = u.id
         LEFT JOIN student s ON u.role = 3 AND s.user_id = u.id
         LEFT JOIN teacher t ON u.role = 2 AND t.user_id = u.id
         LEFT JOIN clazz c ON c.id = s.clazz_id AND c.school_id = u.school_id

@@ -3,6 +3,14 @@ package com.sentiexception.boot;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.framework.context.CurrentUser;
 import com.sentiexception.infrastructure.email.HtmlEmailSender;
+import com.sentiexception.infrastructure.s3.AmazonS3Client;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.sentiexception.infrastructure.redis.RedisClient;
 import com.sentiexception.infrastructure.redis.RedisKeys;
@@ -72,6 +80,7 @@ class AuthenticationIntegrationTests {
     @Autowired private AccountPasswords passwords;
     @Autowired private RedisClient redis;
     @MockitoBean private HtmlEmailSender mail;
+    @MockitoSpyBean private AmazonS3Client storage;
 
     private static final String EMAIL = AUTH + "/email";
     private static final String SECURITY = "/api/system/me/security";
@@ -111,6 +120,79 @@ class AuthenticationIntegrationTests {
         db.update("INSERT INTO clazz (school_id,major_id,name,enrollment_year) VALUES (?,?,?,?)",
                 school, major, suffix, 2026);
         clazz = db.queryForObject("SELECT id FROM clazz WHERE major_id = ?", Long.class, major);
+    }
+
+    @Test
+    void profileEditsPreserveAcademicIdentityAndRespectRoles() throws Exception {
+        String path = "/api/system/me/profile";
+        failure(mvc.perform(get(path)), BizCode.AUTH_REQUIRED);
+        db.update("INSERT INTO student(user_id,clazz_id,name) VALUES (?,?,?)", student, clazz, "张三");
+        String token = login(school, stid, PASSWORD).access();
+        mvc.perform(get(path).headers(bearer(token))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("张三")).andExpect(jsonPath("$.data.nickname").isEmpty());
+        send(patch(path), token, Map.of("nickname", " 小张 ", "bio", "第一行\n第二行", "gender", 2))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.nickname").value("小张"))
+                .andExpect(jsonPath("$.data.gender").value(2));
+        send(patch(path), token, Map.of("bio", "")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bio").isEmpty()).andExpect(jsonPath("$.data.nickname").value("小张"));
+        failure(send(patch(path), token, Map.of("nickname", "x".repeat(33))), BizCode.INVALID_REQUEST);
+        failure(send(patch(path), token, Map.of("gender", 3)), BizCode.INVALID_REQUEST);
+        failure(send(patch(path), token, Map.of("role", 0, "name", "改名")), BizCode.INVALID_REQUEST);
+        mvc.perform(get(AUTH + "/me").headers(bearer(token))).andExpect(jsonPath("$.data.name").value("张三"))
+                .andExpect(jsonPath("$.data.nickname").value("小张")).andExpect(jsonPath("$.data.role").value(3));
+        String hash = passwords.encode(PASSWORD);
+        long teacher = user(school, "teacher", 2, hash);
+        db.update("INSERT INTO teacher(user_id,name,title) VALUES (?,?,?)", teacher, "老师", "讲师");
+        send(patch(path), login(school, "teacher", PASSWORD).access(), Map.of("gender", 1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.gender").value(1))
+                .andExpect(jsonPath("$.data.title").value("讲师"));
+        user(school, "root", 0, hash);
+        for (String id : List.of("root", adminStid)) {
+            String manager = login(school, id, PASSWORD).access();
+            data(send(patch(path), manager, Map.of("nickname", "管理员")));
+            failure(send(patch(path), manager, Map.of("gender", 1)), BizCode.INVALID_REQUEST);
+        }
+    }
+
+    @Test
+    void avatarBindingChecksOwnershipImageAndCurrentReference() throws Exception {
+        String path = "/api/system/me/avatar";
+        String token = login(school, stid, PASSWORD).access();
+        String other = login(school, adminStid, PASSWORD).access();
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(32, 32, BufferedImage.TYPE_INT_RGB), "png", output);
+        long id = avatarDraft(output.toByteArray(), "image/png");
+        var body = Map.of("uploadId", id);
+        failure(send(put(path), other, body), BizCode.FILE_NOT_FOUND);
+        data(send(put(path), token, body));
+        data(send(put(path), token, body));
+        String preview = "/api/files/" + id + "/download?contextType=AVATAR&contextId=" + student + "&preview=true";
+        mvc.perform(get(preview).headers(bearer(token))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.downloadUrl").isNotEmpty());
+        failure(mvc.perform(get(preview).headers(bearer(other))), BizCode.FILE_NOT_FOUND);
+        failure(mvc.perform(delete(UPLOADS + "/drafts/" + id).headers(bearer(token))), BizCode.FILE_ALREADY_CONFIRMED);
+        long fake = avatarDraft(new byte[]{1, 2, 3}, "image/png");
+        failure(send(put(path), token, Map.of("uploadId", fake)), BizCode.FILE_UPLOAD_INVALID_OBJECT);
+        loginRequest(school, stid, PASSWORD).andExpect(jsonPath("$.data.user.avatarUploadId").value(id));
+        long next = avatarDraft(output.toByteArray(), "image/png");
+        data(send(put(path), token, Map.of("uploadId", next)));
+        failure(mvc.perform(get(preview).headers(bearer(token))), BizCode.FILE_NOT_FOUND);
+        assertEquals(0, db.queryForObject("SELECT status FROM file_upload WHERE id=?", Integer.class, id));
+        mvc.perform(delete(path).headers(bearer(token))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUploadId").isEmpty());
+        data(mvc.perform(delete(path).headers(bearer(token))));
+        assertEquals(0, db.queryForObject("SELECT status FROM file_upload WHERE id=?", Integer.class, next));
+    }
+
+    private long avatarDraft(byte[] bytes, String mime) {
+        String key = UUID.randomUUID().toString();
+        db.update("INSERT INTO file_asset(object_key,sha256,file_size,mime_type) VALUES (?,SHA2(?,256),?,?)",
+                key, key, bytes.length, mime);
+        db.update("INSERT INTO file_upload(user_id,asset_id,original_filename) SELECT ?,id,? FROM file_asset WHERE object_key=?",
+                student, key, key);
+        doAnswer(call -> new ResponseInputStream<>(GetObjectResponse.builder().build(), new ByteArrayInputStream(bytes)))
+                .when(storage).getObjectStream(key);
+        return db.queryForObject("SELECT id FROM file_upload WHERE original_filename=?", Long.class, key);
     }
 
     @Test

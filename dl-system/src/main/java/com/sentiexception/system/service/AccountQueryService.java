@@ -34,7 +34,7 @@ public class AccountQueryService {
 
     public AccountProfileRow findProfile(AccountSnapshot account) {
         var profile = query(() -> users.findProfile(account.userId(), account.schoolId()));
-        return profile == null ? new AccountProfileRow(null, null, null, false) : profile;
+        return profile == null ? new AccountProfileRow(null, null, null, false, null, null) : profile;
     }
 
     public List<SchoolOptionVO> schoolOptions() {

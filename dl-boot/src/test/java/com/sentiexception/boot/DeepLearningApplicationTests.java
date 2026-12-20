@@ -84,7 +84,7 @@ class DeepLearningApplicationTests {
     @Test
     void eachDownloadContextHasOneAccessPolicy() {
         var policies = webContext.getBeansOfType(FileDownloadAccess.class).values();
-        assertEquals(List.of("GROUP_ARTIFACT", "MATERIAL", "SUBMISSION"),
+        assertEquals(List.of("AVATAR", "GROUP_ARTIFACT", "MATERIAL", "SUBMISSION"),
                 policies.stream().map(FileDownloadAccess::contextType).sorted().toList());
     }
 

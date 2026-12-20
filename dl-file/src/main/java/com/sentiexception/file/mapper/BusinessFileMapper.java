@@ -17,4 +17,6 @@ public interface BusinessFileMapper {
     Optional<Integer> findStatus(@Param("id") long id, @Param("userId") long userId);
 
     Optional<StoredFile> findAttached(@Param("id") long id);
+
+    Optional<StoredFile> findOwned(@Param("id") long id, @Param("userId") long userId);
 }

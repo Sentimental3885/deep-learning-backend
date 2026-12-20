@@ -22,7 +22,11 @@
 | `POST /api/auth/reset-password` | 公开 | `{schoolId,stid,email,code,newPassword}` | `null`，重新登录 |
 | `POST /api/auth/refresh` | 已登录 | Bearer 刷新令牌 | `{tokenType,accessToken,refreshToken,expiresIn,refreshExpiresIn}` |
 | `POST /api/auth/logout` | 已登录 | Bearer 刷新令牌 | `null` |
-| `GET /api/auth/me` | 已登录 | — | `{userId,schoolId,stid,role,mustChangePassword,name,majorName,clazzName,emailBound}` |
+| `GET /api/auth/me` | 已登录 | — | `{userId,schoolId,stid,role,mustChangePassword,name,majorName,clazzName,emailBound,nickname,avatarUploadId}` |
+| `GET /api/system/me/profile` | 本人 | — | 个人资料 |
+| `PATCH /api/system/me/profile` | 本人 | `{nickname?,bio?,gender?}` | 更新后的个人资料 |
+| `PUT /api/system/me/avatar` | 本人 | `{uploadId}` | 更新后的个人资料 |
+| `DELETE /api/system/me/avatar` | 本人 | — | 恢复默认头像后的个人资料 |
 | `GET /api/system/me/security` | 本人 | — | `{emailBound,maskedEmail}` |
 | `POST /api/auth/email/bind/code` | 本人 | `{currentPassword,email}` | `null` |
 | `POST /api/auth/email/bind` | 本人 | `{email,code}` | `null` |
@@ -46,6 +50,14 @@
 学校名称必填，最多 128 个字符，保存时去除首尾空白。重名返回 `40910`，原名重复保存成功。改名保留学校 ID 和所有关联数据。学校不存在返回 `40405`。
 
 学校管理员通过 `/admins` 单独创建，服务端固定角色为 `1`，首次登录须改密。学工号为 1–64 个字符，不能包含首尾空白，同校任意角色占用该学工号时返回 `40906`。查询按用户 ID 升序分页。普通 `/accounts` 创建和导入仍限师生。
+
+### 个人资料和头像
+
+四个接口返回同一结构 `{userId,schoolId,schoolName,stid,role,name,majorName,clazzName,title,gender,nickname,bio,avatarUploadId,emailBound,maskedEmail}`。不适用的字段为 null。教务姓名、学工号、学校、班级、职称和角色只读，邮箱走独立验证流程。首次强制改密期间不能操作个人中心。
+
+- PATCH 至少提交一项。未传或 null 保持原值。昵称最多 32 字，简介最多 255 字，空白字符串清空。性别仅师生可改，0 未知、1 男、2 女。管理账号可编辑昵称、简介及头像。
+- 按第 3 节完成上传后，提交本人未关联的 uploadId。支持 JPEG、PNG、WebP，最多 2 MiB，宽高各不超过 2048 像素，建议上传前裁剪为正方形。重复设置当前头像和重复删除均安全。旧头像解除引用后可恢复为草稿。
+- 登录摘要和个人资料中的 avatarUploadId 为空时显示默认头像。有值时携带访问令牌请求 `GET /api/files/{avatarUploadId}/download?contextType=AVATAR&contextId={userId}&preview=true`，用返回的 downloadUrl 展示图片，过期后重新申请。仅本人可申请当前头像的链接，已签发的链接在 5 分钟内仍可能有效。更新后用响应刷新公共导航的昵称及头像。
 
 ### 忘记密码与验证码重置
 
@@ -72,7 +84,7 @@
 | 现有 | `POST /api/files/uploads/{sessionId}/complete` | — | 上传记录 ID |
 | 现有 | `DELETE /api/files/uploads/{sessionId}` | — | `null` |
 | 现有 | `DELETE /api/files/uploads/drafts/{uploadId}` | — | `null`，只允许本人移除未被引用的上传记录 |
-| 现有 | `GET /api/files/{uploadId}/download?contextType=...&contextId=...` | `contextType` 支持 `MATERIAL`、`SUBMISSION` 和 `GROUP_ARTIFACT`。`contextId` 为资料、正式提交或共享成果的记录 ID | `{filename,mimeType,fileSize,downloadUrl,expiresAt}` |
+| 现有 | `GET /api/files/{uploadId}/download?contextType=...&contextId=...` | `contextType` 支持 `MATERIAL`、`SUBMISSION`、`GROUP_ARTIFACT` 和 `AVATAR`。`contextId` 分别为资料、正式提交、共享成果或本人用户 ID | `{filename,mimeType,fileSize,downloadUrl,expiresAt}` |
 
 1. `needUpload=false` 时直接使用返回的 `uploadId`。否则按 `uploadHeaders` 的每个值向 `uploadUrl` 执行 `PUT`，请求体为文件字节。服务端返回的签名头包括内容类型、校验算法和 SHA-256 校验和。应用登录令牌仅用于应用域名。直传成功后调用确认接口。
 2. 服务端确认对象大小、内容类型和校验和。对象不匹配返回 `42201`，已在确认返回 `40901`，已成功的确认可重试获得相同 `uploadId`。取消接口用于未完成的上传会话。

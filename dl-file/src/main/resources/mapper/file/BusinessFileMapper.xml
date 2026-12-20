@@ -20,6 +20,7 @@
         AND NOT EXISTS (SELECT 1 FROM academic_material_file WHERE upload_id = #{uploadId})
         AND NOT EXISTS (SELECT 1 FROM coursework_submission_file WHERE upload_id = #{uploadId})
         AND NOT EXISTS (SELECT 1 FROM coursework_group_artifact WHERE upload_id = #{uploadId})
+        AND NOT EXISTS (SELECT 1 FROM user_profile WHERE avatar_upload_id = #{uploadId})
     </update>
 
     <update id="deleteDraft">
@@ -29,6 +30,11 @@
 
     <select id="findStatus" resultType="java.lang.Integer">
         SELECT status FROM file_upload WHERE id = #{id} AND user_id = #{userId}
+    </select>
+
+    <select id="findOwned" resultType="com.sentiexception.file.domain.query.StoredFile">
+        <include refid="FILE_DETAILS"/>
+        AND u.user_id = #{userId} AND u.status = 0
     </select>
 
     <select id="findAttached" resultType="com.sentiexception.file.domain.query.StoredFile">
