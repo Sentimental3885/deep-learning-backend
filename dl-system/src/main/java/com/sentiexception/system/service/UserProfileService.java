@@ -4,7 +4,9 @@ import com.sentiexception.common.auth.Role;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
 import com.sentiexception.file.service.AvatarImageService;
+import com.sentiexception.file.service.AvatarUrlService;
 import com.sentiexception.framework.context.LoginPrincipal;
+import com.sentiexception.system.domain.query.UserProfileRow;
 import com.sentiexception.system.domain.dto.UpdateProfileDTO;
 import com.sentiexception.system.domain.vo.UserProfileVO;
 import com.sentiexception.system.mapper.UserProfileMapper;
@@ -16,10 +18,19 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UserProfileService {
     private final UserProfileMapper profiles;
+    private final AvatarUrlService avatars;
     private final AvatarImageService images;
     private final AvatarBindingService bindings;
 
     public UserProfileVO profile(LoginPrincipal actor) {
+        return present(load(actor));
+    }
+
+    private UserProfileVO present(UserProfileRow row) {
+        return UserProfileVO.from(row, avatars.forProfile(row.avatarUploadId()));
+    }
+
+    private UserProfileRow load(LoginPrincipal actor) {
         var profile = profiles.find(actor.userId(), actor.schoolId());
         if (profile == null) throw new BizException(BizCode.SESSION_EXPIRED);
         return profile;
@@ -42,7 +53,7 @@ public class UserProfileService {
             throw new BizException(BizCode.SESSION_EXPIRED);
         }
         if (gender != null) {
-            if (profile(actor).gender() == null) {
+            if (load(actor).gender() == null) {
                 throw new BizException(BizCode.ACCOUNT_CHANGED, "缺少师生档案，请联系学校管理员");
             }
             if (actor.role() == Role.STUDENT) profiles.updateStudentGender(id, gender);
@@ -57,8 +68,8 @@ public class UserProfileService {
 
     public UserProfileVO setAvatar(LoginPrincipal actor, Long uploadId) {
         if (uploadId == null || uploadId <= 0) throw new BizException(BizCode.INVALID_REQUEST);
-        var current = profile(actor);
-        if (uploadId.equals(current.avatarUploadId())) return current;
+        var current = load(actor);
+        if (uploadId.equals(current.avatarUploadId())) return present(current);
         images.validate(actor.userId(), uploadId);
         bindings.replace(actor, uploadId);
         return profile(actor);

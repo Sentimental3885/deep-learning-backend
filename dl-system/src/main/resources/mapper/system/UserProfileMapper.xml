@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sentiexception.system.mapper.UserProfileMapper">
-    <select id="find" resultType="com.sentiexception.system.domain.vo.UserProfileVO">
+    <select id="find" resultType="com.sentiexception.system.domain.query.UserProfileRow">
         SELECT u.id AS user_id, u.school_id, sch.school_name, u.stid, u.role,
                COALESCE(s.name,t.name) AS name, m.name AS major_name, c.name AS clazz_name,
                t.title, COALESCE(s.gender,t.gender) AS gender, p.nickname, p.bio, p.avatar_upload_id,

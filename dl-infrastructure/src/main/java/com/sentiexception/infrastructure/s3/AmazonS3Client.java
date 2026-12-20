@@ -198,6 +198,17 @@ public class AmazonS3Client {
         }
     }
 
+    public void uploadIfAbsent(String key, byte[] bytes, String contentType) {
+        try {
+            s3Client.putObject(request -> request.bucket(properties.bucket()).key(key)
+                    .ifNoneMatch("*").contentType(contentType)
+                    .overrideConfiguration(config -> config.apiCallTimeout(Duration.ofSeconds(3))),
+                    RequestBody.fromBytes(bytes));
+        } catch (S3Exception failure) {
+            if (failure.statusCode() != 412) throw failure;
+        }
+    }
+
     /**
      * 从Amazon S3中删除文件
      * @param objectKey 对象Key

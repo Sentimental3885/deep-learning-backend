@@ -2,6 +2,7 @@ package com.sentiexception.system.strategy;
 
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
+import com.sentiexception.file.domain.model.DefaultAvatar;
 import com.sentiexception.file.strategy.FileDownloadAccess;
 import com.sentiexception.framework.context.LoginPrincipal;
 import com.sentiexception.system.mapper.UserProfileMapper;
@@ -20,7 +21,7 @@ public class AvatarDownloadAccess implements FileDownloadAccess {
 
     @Override
     public void requireAccess(LoginPrincipal actor, long contextId, long uploadId) {
-        if (contextId != actor.userId() || !Long.valueOf(uploadId).equals(profiles.avatar(contextId))) {
+        if (contextId != actor.userId() || uploadId != DefaultAvatar.resolve(profiles.avatar(contextId))) {
             throw new BizException(BizCode.FILE_NOT_FOUND);
         }
     }

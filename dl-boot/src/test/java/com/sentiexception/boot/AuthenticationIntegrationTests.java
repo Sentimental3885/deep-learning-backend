@@ -105,6 +105,7 @@ class AuthenticationIntegrationTests {
 
     @BeforeEach
     void seed() {
+        doNothing().when(storage).uploadIfAbsent(startsWith("system/avatars/"), any(), eq("image/jpeg"));
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
         String suffix = UUID.randomUUID().toString();
         stid = "student-" + suffix;
@@ -156,6 +157,8 @@ class AuthenticationIntegrationTests {
 
     @Test
     void avatarBindingChecksOwnershipImageAndCurrentReference() throws Exception {
+        loginRequest(school, stid, PASSWORD).andExpect(jsonPath("$.data.user.avatarUploadId").value(-1))
+                .andExpect(jsonPath("$.data.user.avatarUrl").isNotEmpty());
         String path = "/api/system/me/avatar";
         String token = login(school, stid, PASSWORD).access();
         String other = login(school, adminStid, PASSWORD).access();
@@ -173,13 +176,19 @@ class AuthenticationIntegrationTests {
         failure(mvc.perform(delete(UPLOADS + "/drafts/" + id).headers(bearer(token))), BizCode.FILE_ALREADY_CONFIRMED);
         long fake = avatarDraft(new byte[]{1, 2, 3}, "image/png");
         failure(send(put(path), token, Map.of("uploadId", fake)), BizCode.FILE_UPLOAD_INVALID_OBJECT);
-        loginRequest(school, stid, PASSWORD).andExpect(jsonPath("$.data.user.avatarUploadId").value(id));
+        loginRequest(school, stid, PASSWORD).andExpect(jsonPath("$.data.user.avatarUploadId").value(id))
+                .andExpect(jsonPath("$.data.user.avatarUrl").isNotEmpty());
+        mvc.perform(get(AUTH + "/me").headers(bearer(token)))
+                .andExpect(jsonPath("$.data.avatarUrl").isNotEmpty());
+        mvc.perform(get("/api/system/me/profile").headers(bearer(token)))
+                .andExpect(jsonPath("$.data.avatarUrl").isNotEmpty());
         long next = avatarDraft(output.toByteArray(), "image/png");
         data(send(put(path), token, Map.of("uploadId", next)));
         failure(mvc.perform(get(preview).headers(bearer(token))), BizCode.FILE_NOT_FOUND);
         assertEquals(0, db.queryForObject("SELECT status FROM file_upload WHERE id=?", Integer.class, id));
         mvc.perform(delete(path).headers(bearer(token))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.avatarUploadId").isEmpty());
+                .andExpect(jsonPath("$.data.avatarUploadId").value(-1))
+                .andExpect(jsonPath("$.data.avatarUrl").isNotEmpty());
         data(mvc.perform(delete(path).headers(bearer(token))));
         assertEquals(0, db.queryForObject("SELECT status FROM file_upload WHERE id=?", Integer.class, next));
     }

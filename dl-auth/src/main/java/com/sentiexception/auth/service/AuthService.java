@@ -11,7 +11,9 @@ import com.sentiexception.auth.domain.vo.TokenPairVO;
 import com.sentiexception.auth.domain.vo.UserSummaryVO;
 import com.sentiexception.common.exception.BizCode;
 import com.sentiexception.common.exception.BizException;
+import com.sentiexception.file.service.AvatarUrlService;
 import com.sentiexception.framework.context.LoginPrincipal;
+import com.sentiexception.system.domain.model.AccountSnapshot;
 import com.sentiexception.system.component.AccountPasswords;
 import com.sentiexception.system.service.AccountQueryService;
 import java.time.Clock;
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AuthService {
     private final AccountQueryService accounts;
+    private final AvatarUrlService avatars;
     private final AccountPasswords passwords;
     private final LoginRateLimiter limiter;
     private final JwtService jwt;
@@ -50,7 +53,7 @@ public class AuthService {
             throw new BizException(BizCode.LOGIN_FAILED);
         }
         var account = credentials.account();
-        var user = UserSummaryVO.from(account, accounts.findProfile(account));
+        var user = summary(account);
         var now = now();
         var session = new AuthSession(UUID.randomUUID().toString(), account.userId(), account.schoolId(),
                 account.accountRole(), account.authVersion(), account.mustChangePassword(), now.plus(config.sessionTtl()));
@@ -84,7 +87,12 @@ public class AuthService {
                 || account.mustChangePassword() != principal.mustChangePassword()) {
             throw new BizException(BizCode.SESSION_EXPIRED);
         }
-        return UserSummaryVO.from(account, accounts.findProfile(account));
+        return summary(account);
+    }
+
+    private UserSummaryVO summary(AccountSnapshot account) {
+        var profile = accounts.findProfile(account);
+        return UserSummaryVO.from(account, profile, avatars.forProfile(profile.avatarUploadId()));
     }
 
     private TokenPairVO tokenPair(AuthSession session, String refreshToken, Instant now) {

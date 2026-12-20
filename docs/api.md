@@ -22,7 +22,7 @@
 | `POST /api/auth/reset-password` | 公开 | `{schoolId,stid,email,code,newPassword}` | `null`，重新登录 |
 | `POST /api/auth/refresh` | 已登录 | Bearer 刷新令牌 | `{tokenType,accessToken,refreshToken,expiresIn,refreshExpiresIn}` |
 | `POST /api/auth/logout` | 已登录 | Bearer 刷新令牌 | `null` |
-| `GET /api/auth/me` | 已登录 | — | `{userId,schoolId,stid,role,mustChangePassword,name,majorName,clazzName,emailBound,nickname,avatarUploadId}` |
+| `GET /api/auth/me` | 已登录 | — | `{userId,schoolId,stid,role,mustChangePassword,name,majorName,clazzName,emailBound,nickname,avatarUploadId,avatarUrl}` |
 | `GET /api/system/me/profile` | 本人 | — | 个人资料 |
 | `PATCH /api/system/me/profile` | 本人 | `{nickname?,bio?,gender?}` | 更新后的个人资料 |
 | `PUT /api/system/me/avatar` | 本人 | `{uploadId}` | 更新后的个人资料 |
@@ -53,11 +53,15 @@
 
 ### 个人资料和头像
 
-四个接口返回同一结构 `{userId,schoolId,schoolName,stid,role,name,majorName,clazzName,title,gender,nickname,bio,avatarUploadId,emailBound,maskedEmail}`。不适用的字段为 null。教务姓名、学工号、学校、班级、职称和角色只读，邮箱走独立验证流程。首次强制改密期间不能操作个人中心。
+四个接口返回同一结构 `{userId,schoolId,schoolName,stid,role,name,majorName,clazzName,title,gender,nickname,bio,avatarUploadId,avatarUrl,emailBound,maskedEmail}`。不适用的字段为 null。教务姓名、学工号、学校、班级、职称和角色只读，邮箱走独立验证流程。首次强制改密期间不能操作个人中心。
 
 - PATCH 至少提交一项。未传或 null 保持原值。昵称最多 32 字，简介最多 255 字，空白字符串清空。性别仅师生可改，0 未知、1 男、2 女。管理账号可编辑昵称、简介及头像。
 - 按第 3 节完成上传后，提交本人未关联的 uploadId。支持 JPEG、PNG、WebP，最多 2 MiB，宽高各不超过 2048 像素，建议上传前裁剪为正方形。重复设置当前头像和重复删除均安全。旧头像解除引用后可恢复为草稿。
-- 登录摘要和个人资料中的 avatarUploadId 为空时显示默认头像。有值时携带访问令牌请求 `GET /api/files/{avatarUploadId}/download?contextType=AVATAR&contextId={userId}&preview=true`，用返回的 downloadUrl 展示图片，过期后重新申请。仅本人可申请当前头像的链接，已签发的链接在 5 分钟内仍可能有效。更新后用响应刷新公共导航的昵称及头像。
+- 登录响应的 `data.user`、`GET /api/auth/me` 和以上四个个人资料接口均返回 `avatarUploadId` 与 `avatarUrl`。默认头像 ID 为 `-1`，自定义头像 ID 为正数。直接将 `avatarUrl` 用作图片地址，无需附带登录令牌。
+- 头像地址为有效期 2 小时的 S3 预签名链接。链接过期后重新请求 `GET /api/auth/me`，修改头像后立即使用响应中的新地址。旧链接在到期前仍可能有效，请勿记录或分享完整链接。
+- 存储暂不可用或头像记录失效时，`avatarUrl` 可为空，前端显示占位图。也可携带登录令牌请求 `GET /api/files/{avatarUploadId}/download?contextType=AVATAR&contextId={userId}&preview=true` 重试，该接口返回的 `downloadUrl` 仍有效 5 分钟。
+- 恢复默认头像使用 `DELETE /api/system/me/avatar`，不要向 PUT 接口提交 `-1`。数据库保留 NULL，未创建个人资料的账号也会返回默认头像。
+- 后端首次生成默认头像地址时将内置的 `avatars/default.jpg` 条件写入私有 S3 对象 `system/avatars/default-<SHA256>.jpg`。部署账号需要该前缀的 PutObject 和 GetObject 权限。替换打包图片后重新部署即可切换默认头像。
 
 ### 忘记密码与验证码重置
 

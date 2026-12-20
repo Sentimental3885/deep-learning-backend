@@ -25,6 +25,10 @@
         </dependency>
         <dependency>
             <groupId>com.sentiexception</groupId>
+            <artifactId>dl-file</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.sentiexception</groupId>
             <artifactId>dl-infrastructure</artifactId>
         </dependency>
         <dependency>

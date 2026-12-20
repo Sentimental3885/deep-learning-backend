@@ -57,14 +57,21 @@ public class BusinessFileService {
     }
 
     public DownloadVO download(long id, boolean preview) {
-        StoredFile file = findAttached(id);
+        return signDownload(findAttached(id), preview);
+    }
+
+    DownloadVO signDownload(StoredFile file, boolean preview) {
+        return signDownload(file, preview, Duration.ofMinutes(5));
+    }
+
+    DownloadVO signDownload(StoredFile file, boolean preview, Duration ttl) {
         boolean inline = preview && PREVIEWABLE.contains(file.mimeType());
         String disposition = (inline ? ContentDisposition.inline() : ContentDisposition.attachment())
                 .filename(file.filename(), StandardCharsets.UTF_8)
                 .build().toString();
         try {
             var signed = storage.presignDownload(file.objectKey(), disposition,
-                    inline ? file.mimeType() : "application/octet-stream", Duration.ofMinutes(5));
+                    inline ? file.mimeType() : "application/octet-stream", ttl);
             return new DownloadVO(file.filename(), file.mimeType(), file.fileSize(), signed.url(), signed.expiresAt());
         } catch (SdkException | IllegalArgumentException failure) {
             throw new BizException(BizCode.FILE_STORAGE_UNAVAILABLE, failure);
@@ -82,7 +89,7 @@ public class BusinessFileService {
         }
     }
 
-    private StoredFile findAttached(long id) {
+    StoredFile findAttached(long id) {
         return mapper.findAttached(id).orElseThrow(() -> new BizException(BizCode.FILE_NOT_FOUND));
     }
 }

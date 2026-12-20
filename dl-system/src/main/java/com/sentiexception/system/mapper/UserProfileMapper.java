@@ -1,12 +1,12 @@
 package com.sentiexception.system.mapper;
 
-import com.sentiexception.system.domain.vo.UserProfileVO;
+import com.sentiexception.system.domain.query.UserProfileRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface UserProfileMapper {
-    UserProfileVO find(@Param("userId") long userId, @Param("schoolId") long schoolId);
+    UserProfileRow find(@Param("userId") long userId, @Param("schoolId") long schoolId);
 
     Long lockUser(@Param("userId") long userId, @Param("schoolId") long schoolId, @Param("version") long version);
 
